@@ -1,5 +1,10 @@
 # Cambios
 
+## v1.6.0
+- Carátulas de internet: en Biblioteca, «Buscar carátulas que faltan» las busca en Deezer y, si no están, en Apple Music. En el PC se pueden guardar también como cover.jpg en la carpeta de cada álbum (para Jellyfin y el móvil).
+- Fotos de artistas: «Buscar fotos de artistas» las trae de Deezer.
+- En cada álbum y cada artista, botón para elegir la imagen a mano entre varios resultados, o quitar la de internet.
+
 ## v1.5.0
 - Carpetas de playlists: la sección Playlists respeta la estructura de tu carpeta Playlists. Una carpeta con subcarpetas (p. ej. Tiraeras) se ve como carpeta y dentro están sus playlists, a cualquier profundidad. Las carpetas se pueden reproducir enteras o en aleatorio.
 - Orden natural de los nombres (2019, 2020… y 2 antes que 10).

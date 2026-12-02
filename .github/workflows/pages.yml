@@ -30,11 +30,12 @@ jobs:
         run: |
           mkdir -p _site && cp www/index.html www/jsmediatags.min.js _site/
           # Política de seguridad (solo en la web): limita a dónde puede conectarse y qué puede cargar.
-          # Cuando se conecte el almacén de la música en la nube, su dirección se añade en connect-src y media-src.
+          # Deezer y Apple Music: solo para buscar carátulas y fotos de artistas.
           python3 - <<'PY'
           p="_site/index.html"; s=open(p,encoding="utf-8").read()
-          csp=("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-               "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; "
+          csp=("default-src 'none'; script-src 'self' 'unsafe-inline' https://api.deezer.com https://itunes.apple.com; style-src 'self' 'unsafe-inline'; "
+               "img-src 'self' data: blob: https://*.dzcdn.net https://*.mzstatic.com; media-src 'self' blob:; "
+               "connect-src 'self' https://*.dzcdn.net https://*.mzstatic.com; "
                "manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'")
           meta='<meta http-equiv="Content-Security-Policy" content="'+csp+'">\n<meta name="referrer" content="no-referrer">'
           assert "<head>" in s; s=s.replace("<head>","<head>\n"+meta,1); open(p,"w",encoding="utf-8").write(s)

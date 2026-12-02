@@ -267,6 +267,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 #sheet .form input{height:42px;border-radius:8px;border:1px solid #45454f;background:var(--panel);color:var(--text);padding:0 12px;font-size:15px;outline:none;width:100%}
 #sheet .form input:focus{border-color:var(--acc)}
 #sheet .form .note{grid-column:1/-1;font-size:12.5px;color:var(--mute);margin:2px 0 0}
+#sheet .cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding:0 10px 10px}
+#sheet .cand{display:flex;flex-direction:column;gap:4px;text-align:left;border-radius:8px;padding:6px}
+#sheet .cand:hover{background:var(--hover)}
+#sheet .cand img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#25252b}
+#sheet .cand b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .cand small{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .box:has(.cands){max-width:640px}
 #sheet footer{display:flex;gap:8px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line)}
 @media (max-width:860px){#sheet{align-items:flex-end;padding:0}#sheet .box{border-radius:16px 16px 0 0;padding-bottom:var(--safe-b)}}
 
@@ -450,7 +457,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); }
@@ -835,7 +842,12 @@ async function loadLibrary() {
   for (const a of L.albums.values()) {
     a.tracks.sort((x, y) => { const A = L.tracks.get(x), B = L.tracks.get(y); return (A.disc - B.disc) || (A.track - B.track) || A.path.localeCompare(B.path); });
     a.duration = a.tracks.reduce((s, id) => s + (L.tracks.get(id).duration || 0), 0);
+    const wc = S.webCovers[a.id];
+    if (wc && (wc.manual || !a.cover)) a.cover = wc.key;
+    a.web = !!(wc && a.cover === wc.key);
   }
+  // Canciones sin carátula propia: la de su álbum (también si están en una playlist)
+  for (const t of L.tracks.values()) if (!t.cover || S.webCovers[t.albumKey]?.manual) { const a = L.albums.get(t.albumKey); if (a?.cover) t.cover = a.cover; }
   for (const p of L.playlists.values()) {
     if (p.folder) p.tracks.sort((x, y) => L.tracks.get(x).path.localeCompare(L.tracks.get(y).path, 'es', { numeric: true }));
     p.duration = p.tracks.reduce((s, id) => s + (L.tracks.get(id)?.duration || 0), 0);
@@ -843,7 +855,7 @@ async function loadLibrary() {
   }
   for (const a of L.artists.values()) {
     const firstAlbum = [...a.albums].map(id => L.albums.get(id)).find(x => x.cover);
-    a.cover = S.artistPics[a.id] || firstAlbum?.cover || [...a.tracks].map(id => L.tracks.get(id).cover).find(Boolean) || null;
+    a.cover = S.artistPics[a.id] || S.artistWeb[a.id] || firstAlbum?.cover || [...a.tracks].map(id => L.tracks.get(id).cover).find(Boolean) || null;
   }
   renderSideFoot();
 }
@@ -852,6 +864,7 @@ async function loadLibrary() {
 const coverURL = new Map();
 async function cover(key) {
   if (!key) return null;
+  if (key.startsWith('url:')) return key.slice(4);
   if (coverURL.has(key)) return coverURL.get(key);
   const p = DB.get('covers', key).then(b => b ? URL.createObjectURL(b) : null);
   coverURL.set(key, p); return p;
@@ -1264,7 +1277,7 @@ V.album = (q, id) => {
   return `<div class="hero">${artHTML(a.cover, a.title, '', 'album')}<div class="txt"><div class="kicker">Álbum</div><h1 class="big">${esc(a.title)}</h1>
     <div class="meta">${artistLinks(a.artists)}${a.year ? ' · ' + esc(a.year) : ''} · ${plural(a.tracks.length, 'canción', 'canciones')}, ${fmtLong(a.duration)}</div></div></div>
     ${(() => { const mg = q.get('mg') === '1', ctx = 'album:' + a.id + (mg ? '|mg' : ''), ids = mg ? a.tracks.filter(isLiked) : a.tracks;
-      return actionsBar(ctx, `<button class="iconbtn" data-editalbum="${esc(a.id)}" title="Editar álbum" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>` + likedChip(a.tracks, q, '#/album/' + enc(a.id))) + (ids.length ? trackList(ids, { ctx, num: 'track', album: false, cover: false }) : '<div class="empty">Ninguna canción de este álbum está en Me gusta.</div>'); })()}
+      return actionsBar(ctx, `<button class="iconbtn" data-imgpick="album:${esc(a.id)}" title="Cambiar carátula" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg></button><button class="iconbtn" data-editalbum="${esc(a.id)}" title="Editar álbum" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>` + likedChip(a.tracks, q, '#/album/' + enc(a.id))) + (ids.length ? trackList(ids, { ctx, num: 'track', album: false, cover: false }) : '<div class="empty">Ninguna canción de este álbum está en Me gusta.</div>'); })()}
     ${more.length ? `<h2>Más de ${esc(a.artists[0])} <a href="#/artista/${enc(norm(a.artists[0]))}">Ver perfil</a></h2><div class="row-scroll">${more.map(x => albumCard(x, x.year || 'Álbum')).join('')}</div>` : ''}`;
 };
 V.carpeta = (q, id) => {
@@ -1305,7 +1318,7 @@ V.artista = (q, id) => {
   const allQ = new URLSearchParams(q); if (showAll) allQ.delete('todas'); else allQ.set('todas', '1');
   return `<div class="hero round">${artHTML(a.cover, a.name, '', 'artist', a.name[0]?.toUpperCase())}<div class="txt"><div class="kicker">Artista</div><h1 class="big">${esc(a.name)}</h1>
     <div class="meta">${[albums.length && plural(albums.length, 'álbum', 'álbumes'), plural(songs.length, 'canción', 'canciones'), pls.length && 'en ' + plural(pls.length, 'playlist', 'playlists')].filter(Boolean).join(' · ')}</div></div></div>
-    ${actionsBar(actx, likedChip(songs, q, '#/artista/' + enc(a.id)))}
+    ${actionsBar(actx, `<button class="iconbtn" data-imgpick="artist:${esc(a.id)}" title="Cambiar foto" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg></button>` + likedChip(songs, q, '#/artista/' + enc(a.id)))}
     ${mg ? '' : `<h2>Populares</h2>${trackList(popular, { ctx: 'artist:' + a.id })}`}
     ${albums.length && !mg ? `<h2>Álbumes</h2><div class="grid">${albums.map(x => albumCard(x, [x.year, plural(x.tracks.length, 'canción', 'canciones')].filter(Boolean).join(' · '))).join('')}</div>` : ''}
     <h2>${mg ? 'Tus Me gusta de ' + esc(a.name) : 'Todas sus canciones'} ${list.length > 10 ? `<a href="#/artista/${enc(a.id)}${allQ.toString() ? '?' + allQ : ''}">${showAll ? 'Ver menos' : 'Ver todas (' + list.length + ')'}</a>` : ''}</h2>
@@ -1363,7 +1376,15 @@ V.biblioteca = () => {
       ${guessed ? `<p class="muted">${plural(guessed, 'canción no estaba', 'canciones no estaban')} dentro de Albumes ni Playlists; las he puesto en Álbumes.</p>` : ''}</div>
     ${store.id === 'local' ? '<div class="panel"><p class="muted" id="estimate" style="margin:0"></p></div>' : ''}
     ${(() => { const nc = [...L.albums.values()].filter(a => !a.cover).sort((a, b) => a.title.localeCompare(b.title, 'es'));
-      return nc.length ? `<div class="panel"><h3>${plural(nc.length, 'álbum sin carátula', 'álbumes sin carátula')}</h3><p class="muted" style="margin-top:0">Ni sus canciones traen la carátula dentro ni hay una imagen (cover.jpg, folder.jpg…) en su carpeta. Si Jellyfin las muestra, es que las guarda en su propia carpeta de datos y no junto a la música.</p><div class="chips">${nc.slice(0, 60).map(a => `<a class="chip" href="#/album/${enc(a.id)}">${esc(a.title)} · ${esc(a.artists[0])}</a>`).join('')}</div></div>` : ''; })()}
+      const na = [...L.artists.values()].filter(a => !S.artistPics[a.id] && !S.artistWeb[a.id] && a.name !== 'Artista desconocido').length;
+      const nw = Object.keys(S.webCovers).length;
+      if (!L.albums.size) return '';
+      return `<div class="panel"><h3>Carátulas y fotos de internet</h3>
+        <p class="muted" style="margin-top:0">Busca en Deezer y Apple Music las carátulas que faltan y las fotos de los artistas. Si alguna no es la correcta, en cada álbum o artista tienes el botón ${'<svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg>'.replace('class="ic"','class="ic" style="display:inline;width:16px;height:16px;vertical-align:-3px"')} para elegirla a mano.</p>
+        <div class="src-btns"><button class="btn" data-act="webCovers" ${nc.length ? '' : 'disabled style="opacity:.5"'}>Buscar carátulas que faltan (${nc.length})</button><button class="btn ghost" data-act="webArtists" ${na ? '' : 'disabled style="opacity:.5"'}>Buscar fotos de artistas (${na})</button></div>
+        ${store.id === 'folder' ? `<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px"><input type="checkbox" data-act="toggleCoverFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también la carátula como cover.jpg en la carpeta de cada álbum (para que la vean Jellyfin y el móvil)</label>` : ''}
+        ${nw ? `<p class="muted" style="font-size:13px;margin:12px 0 0">${plural(nw, 'álbum usa', 'álbumes usan')} carátula de internet.</p>` : ''}
+        ${nc.length ? `<h4 style="margin:16px 0 8px">${plural(nc.length, 'álbum sin carátula', 'álbumes sin carátula')}</h4><div class="chips">${nc.slice(0, 60).map(a => `<a class="chip" href="#/album/${enc(a.id)}">${esc(a.title)} · ${esc(a.artists[0])}${S.webMiss[a.id] ? ' ·  no encontrada' : ''}</a>`).join('')}</div>` : ''}</div>`; })()}
     <div class="panel"><h3>Zona peligrosa</h3><p class="muted" style="margin-top:0">Olvida la biblioteca, portadas, Me gusta, tus playlists, la información editada y la cola de este dispositivo. Tus archivos de música no se tocan.</p><button class="btn danger" data-act="wipe">Vaciar biblioteca</button></div>
     <div class="panel changelog"><h3>Music ${esc(APP_VERSION)}</h3>${CHANGELOG.map(c => `<b>${esc(c.v)}</b> <span class="muted">${esc(c.date)}</span><p>${esc(c.text)}</p>`).join('')}</div>`;
 };
@@ -1417,13 +1438,14 @@ function bindView() {
    Eventos
    ========================================================= */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-like],[data-menu],[data-plmenu],[data-editalbum],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
+  const el = e.target.closest('[data-act],[data-like],[data-menu],[data-plmenu],[data-editalbum],[data-imgpick],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
   if (el.dataset.plmenu) return openPlMenu(el.dataset.plmenu, el);
+  if (el.dataset.imgpick) { const [k, ...r] = el.dataset.imgpick.split(':'); return openImagePicker(k, r.join(':')); }
   if (el.dataset.editalbum) return openEdit(L.albums.get(el.dataset.editalbum)?.tracks || [], true);
   if (el.dataset.playctx) { e.preventDefault(); return playCtx(el.dataset.playctx); }
   if (el.dataset.shufctx) { const ids = ctxIds(el.dataset.shufctx); if (ids.length) playList(ids, 0, { ctx: el.dataset.shufctx, shuffle: !S.shuffle || P.ctx !== el.dataset.shufctx }); el.classList.toggle('on', S.shuffle); renderPlayer(); return; }
@@ -1446,6 +1468,9 @@ document.addEventListener('click', async e => {
   else if (act === 'mute') { audio.muted = !audio.muted; renderVol(); }
   else if (act === 'pickDir') $('#pickDir').click();
   else if (act === 'newPl') openNewPl();
+  else if (act === 'webCovers') fetchMissingCovers();
+  else if (act === 'toggleCoverFile') { S.writeCoverFile = el.checked; save('writeCoverFile'); return; }
+  else if (act === 'webArtists') fetchArtistPhotos();
   else if (act === 'pickFolder') {
     try { await STORES.folder.setRoot(await window.showDirectoryPicker({ id: 'sonora-musica', mode: 'read' })); } catch { return; }
     await useSource('folder');
@@ -1463,7 +1488,7 @@ document.addEventListener('click', async e => {
     await store.clear(); await DB.clear('tracks'); await DB.clear('covers'); await DB.clear('kv');
     await DB.put('kv', 'source', S.source); if (S.devicePath) await DB.put('kv', 'devicePath', S.devicePath);
     if (STORES.folder.root) await DB.put('kv', 'folderHandle', STORES.folder.root);
-    Object.assign(S, { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, session: null, myPl: [], edits: {} });
+    Object.assign(S, { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, session: null, myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {} });
     coverURL.clear(); colorCache.clear(); await loadLibrary(); renderPlayer(); toast('Biblioteca vaciada'); location.hash = '#/inicio'; route();
     if (store.list) syncSource();
   }
@@ -1784,6 +1809,159 @@ function openEdit(ids, albumMode) {
   };
   $('#sheet').classList.add('open');
   setTimeout(() => $('#shList input')?.focus(), 50);
+}
+
+/* =========================================================
+   Carátulas y fotos de artista de internet (Deezer y Apple Music)
+   Se piden directamente desde tu navegador / móvil (JSONP: sin claves ni cuentas).
+   ========================================================= */
+let jsonpN = 0;
+function jsonp(url, timeout = 12000) {
+  return new Promise((res, rej) => {
+    const cb = '__mjp' + (++jsonpN) + Date.now().toString(36), sc = document.createElement('script');
+    const done = () => { clearTimeout(to); delete window[cb]; sc.remove(); };
+    const to = setTimeout(() => { done(); rej(new Error('Sin respuesta')); }, timeout);
+    window[cb] = d => { done(); res(d); };
+    sc.onerror = () => { done(); rej(new Error('No se pudo conectar')); };
+    sc.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+    document.head.appendChild(sc);
+  });
+}
+const cleanTitle = s => norm(String(s || '').replace(/[\(\[].*?[\)\]]/g, ' ').replace(/\b(deluxe|remaster(ed)?|edition|edicion|version|expanded|bonus)\b.*$/i, '')).replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
+function albumMatch(cand, title, artist) {
+  const a = cleanTitle(cand.title), t = cleanTitle(title); const ca = norm(cand.artist), ar = norm(artist);
+  const artistOk = !ar || ar === 'artista desconocido' || ca.includes(ar) || ar.includes(ca) || ca.split(/,|&| y /).some(x => x.trim() && ar.includes(x.trim()));
+  if (!artistOk || !a || !t) return 0;
+  return a === t ? 1 : (a.startsWith(t) || t.startsWith(a)) ? 0.8 : (a.includes(t) || t.includes(a)) ? 0.6 : 0;
+}
+let appleNext = 0;
+async function appleWait() { const w = appleNext - Date.now(); appleNext = Math.max(Date.now(), appleNext) + 3200; if (w > 0) await sleep(w); } // Apple: ~20 búsquedas por minuto
+async function searchAlbumCovers(q, { apple = true, deezer = true } = {}) {
+  const out = [];
+  if (deezer) try {
+    const d = await jsonp('https://api.deezer.com/search/album?output=jsonp&limit=12&q=' + enc(q));
+    for (const x of d.data || []) if (x.cover_xl) out.push({ src: 'Deezer', title: x.title, artist: x.artist?.name || '', url: x.cover_xl, thumb: x.cover_medium || x.cover_xl });
+  } catch {}
+  if (apple) {
+    try {
+      await appleWait();
+      const d = await jsonp('https://itunes.apple.com/search?entity=album&limit=12&country=ES&term=' + enc(q));
+      for (const x of d.results || []) if (x.artworkUrl100) out.push({ src: 'Apple Music', title: x.collectionName, artist: x.artistName || '', url: x.artworkUrl100.replace(/\/\d+x\d+bb\./, '/1000x1000bb.'), thumb: x.artworkUrl100.replace(/\/\d+x\d+bb\./, '/300x300bb.') });
+    } catch {}
+  }
+  return out;
+}
+async function searchArtistPhotos(q) {
+  try {
+    const d = await jsonp('https://api.deezer.com/search/artist?output=jsonp&limit=12&q=' + enc(q));
+    return (d.data || []).filter(x => x.picture_xl && !/\/artist\/\//.test(x.picture_xl)).map(x => ({ src: 'Deezer', title: x.name, artist: '', url: x.picture_xl, thumb: x.picture_medium || x.picture_xl }));
+  } catch { return []; }
+}
+/* Guarda la imagen: si el servidor lo permite se descarga (funciona sin internet); si no, se guarda el enlace */
+async function storeWebImage(prefix, id, url) {
+  try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); const key = prefix + id; await DB.put('covers', key, b); coverURL.delete(key); colorCache.delete(key); return { key, blob: b }; }
+  catch { return { key: 'url:' + url, blob: null }; }
+}
+async function writeAlbumCoverFile(a, blob, overwrite) {
+  if (!blob || store.id !== 'folder' || !S.writeCoverFile) return false;
+  const t = L.tracks.get(a.tracks[0]); if (!t?.src) return false;
+  try {
+    const root = STORES.folder.root;
+    if ((await root.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
+    let d = root; for (const x of dirOf(t.src).split('/').filter(Boolean)) d = await d.getDirectoryHandle(x);
+    if (!overwrite) { try { await d.getFileHandle('cover.jpg'); return false; } catch {} }
+    const w = await (await d.getFileHandle('cover.jpg', { create: true })).createWritable(); await w.write(blob); await w.close(); return true;
+  } catch (e) { console.warn('No se pudo guardar cover.jpg', e); return false; }
+}
+async function setAlbumWebCover(a, url, manual) {
+  const { key, blob } = await storeWebImage('web:', a.id, url);
+  S.webCovers = { ...S.webCovers, [a.id]: { key, manual: !!manual } }; delete S.webMiss[a.id]; save('webCovers'); save('webMiss');
+  await writeAlbumCoverFile(a, blob, manual);
+}
+let webBusy = false;
+async function fetchMissingCovers() {
+  if (webBusy) return toast('Ya estoy buscando');
+  if (store.id === 'folder' && S.writeCoverFile) { try { await STORES.folder.root.requestPermission({ mode: 'readwrite' }); } catch {} }
+  const todo = [...L.albums.values()].filter(a => !a.cover);
+  if (!todo.length) return toast('Todos los álbumes tienen carátula');
+  webBusy = true; let found = 0, miss = 0, i = 0;
+  busyShow('Buscando carátulas…');
+  try {
+    for (const a of todo) {
+      i++; $('#busyT').textContent = `Buscando carátulas… ${i}/${todo.length}`; $('#busyS').textContent = a.title + ' · ' + a.artists[0]; $('#busyP').style.width = (i / todo.length * 100) + '%';
+      $('#busyN').textContent = `${found} encontradas` + (miss ? ` · ${miss} sin encontrar` : '');
+      const q = (a.artists[0] === 'Artista desconocido' ? '' : a.artists[0] + ' ') + a.title;
+      let cands = await searchAlbumCovers(q, { apple: false });
+      let best = cands.map(c => [c, albumMatch(c, a.title, a.artists[0])]).sort((x, y) => y[1] - x[1])[0];
+      if (!best || best[1] < 0.6) { cands = await searchAlbumCovers(q, { deezer: false }); best = cands.map(c => [c, albumMatch(c, a.title, a.artists[0])]).sort((x, y) => y[1] - x[1])[0]; }
+      if (best && best[1] >= 0.6) { await setAlbumWebCover(a, best[0].url, false); found++; }
+      else { S.webMiss[a.id] = Date.now(); miss++; }
+      if (i % 10 === 0) { save('webMiss'); await loadLibrary(); }
+      await sleep(250);
+    }
+  } finally {
+    save('webMiss'); busyHide(); webBusy = false;
+    await loadLibrary(); route.keepScroll = true; route(); renderPlayer();
+    toast(`Carátulas: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}` + (miss ? `, ${miss} sin encontrar (puedes elegirlas a mano en cada álbum)` : ''));
+  }
+}
+async function fetchArtistPhotos() {
+  if (webBusy) return toast('Ya estoy buscando');
+  const todo = [...L.artists.values()].filter(a => !S.artistPics[a.id] && !S.artistWeb[a.id] && a.name !== 'Artista desconocido');
+  if (!todo.length) return toast('Todos los artistas tienen foto');
+  webBusy = true; let found = 0, i = 0;
+  busyShow('Buscando fotos de artistas…');
+  try {
+    for (const a of todo) {
+      i++; $('#busyT').textContent = `Buscando fotos de artistas… ${i}/${todo.length}`; $('#busyS').textContent = a.name; $('#busyP').style.width = (i / todo.length * 100) + '%'; $('#busyN').textContent = `${found} encontradas`;
+      const c = (await searchArtistPhotos(a.name)).find(x => norm(x.title) === a.id);
+      if (c) { const { key } = await storeWebImage('art:', a.id, c.url); S.artistWeb = { ...S.artistWeb, [a.id]: key }; found++; }
+      if (i % 15 === 0) { save('artistWeb'); await loadLibrary(); }
+      await sleep(200);
+    }
+  } finally {
+    save('artistWeb'); busyHide(); webBusy = false;
+    await loadLibrary(); route.keepScroll = true; route();
+    toast(`Fotos de artistas: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}` + (todo.length - found ? `, ${todo.length - found} sin encontrar` : ''));
+  }
+}
+/* Elegir la imagen a mano */
+function openImagePicker(kind, id) {
+  const isAlbum = kind === 'album';
+  const obj = isAlbum ? L.albums.get(id) : L.artists.get(id); if (!obj) return;
+  const q0 = isAlbum ? (obj.artists[0] === 'Artista desconocido' ? '' : obj.artists[0] + ' ') + obj.title : obj.name;
+  const hasWeb = isAlbum ? !!S.webCovers[id] : !!S.artistWeb[id];
+  $('#shT').textContent = isAlbum ? 'Elegir carátula' : 'Elegir foto del artista';
+  $('#shS').textContent = 'Resultados de ' + (isAlbum ? 'Deezer y Apple Music' : 'Deezer');
+  $('#shList').innerHTML = `<div style="display:flex;gap:8px;padding:4px 10px 10px"><input class="name" id="imgQ" value="${esc(q0)}" style="margin:0"><button class="btn" data-sh="search">Buscar</button></div><div class="cands" id="cands"><div class="muted" style="padding:10px">Buscando…</div></div>`;
+  $('#shFoot').innerHTML = `${hasWeb ? `<button class="btn danger" data-sh="remove" style="margin-right:auto">Quitar la de internet</button>` : ''}<button class="btn ghost" data-sh="cancel">Cerrar</button>`;
+  let results = [];
+  const run = async () => {
+    $('#cands').innerHTML = '<div class="muted" style="padding:10px">Buscando…</div>';
+    const q = $('#imgQ').value.trim();
+    results = isAlbum ? await searchAlbumCovers(q) : await searchArtistPhotos(q);
+    $('#cands').innerHTML = results.length ? results.map((r, i) => `<button class="cand" data-cand="${i}"><img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(r.title)}</b><small>${esc(r.artist ? r.artist + ' · ' : '')}${r.src}</small></button>`).join('') : '<div class="muted" style="padding:10px">No he encontrado nada. Prueba a cambiar la búsqueda.</div>';
+  };
+  $('#shList').onclick = async e => {
+    if (e.target.closest('[data-sh=search]')) { e.stopPropagation(); return run(); }
+    const b = e.target.closest('[data-cand]'); if (!b) return; e.stopPropagation();
+    const r = results[+b.dataset.cand]; b.style.opacity = .5;
+    if (isAlbum) await setAlbumWebCover(obj, r.url, true);
+    else { const { key } = await storeWebImage('art:', id, r.url); S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); }
+    closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
+    toast(isAlbum ? 'Carátula cambiada' : 'Foto cambiada');
+  };
+  $('#shFoot').onclick = async e => {
+    const b = e.target.closest('[data-sh]'); if (!b) return; e.stopPropagation();
+    if (b.dataset.sh === 'cancel') return closeSheet();
+    if (b.dataset.sh === 'remove') {
+      if (isAlbum) { const w = { ...S.webCovers }; delete w[id]; S.webCovers = w; save('webCovers'); }
+      else { const w = { ...S.artistWeb }; delete w[id]; S.artistWeb = w; save('artistWeb'); }
+      closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); toast('Quitada');
+    }
+  };
+  $('#imgQ').onkeydown = e => { if (e.key === 'Enter') run(); };
+  $('#sheet').classList.add('open'); run();
 }
 
 let toastT;
