@@ -1,0 +1,6 @@
+{
+  "appId": "es.alexvillar.sonora",
+  "appName": "Sonora",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
