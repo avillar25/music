@@ -1,5 +1,10 @@
 # Cambios
 
+## v1.4.0
+- Guardar en el archivo: en el PC, al editar canciones o álbumes MP3 se escriben las etiquetas del propio archivo (como Mp3tag). Solo cambian los campos editados; carátula, letras y demás se conservan.
+- Releer del archivo: en el ⋯ de cada canción y en «Editar álbum», para recoger cambios hechos con Mp3tag. En Biblioteca, «Releer todos los metadatos» vuelve a leer toda la música.
+- Al cerrar el reproductor en el PC desaparece la barra entera.
+
 ## v1.3.0
 - Editar información: desde el ⋯ de cualquier canción puedes cambiar título, artistas, álbum, nº de pista, año… y desde el lápiz de un álbum, el nombre, artista, año y género de todo el álbum. Se guarda en la app (el archivo no se toca) y se puede restaurar el original.
 - Botón para cerrar el reproductor (para la música y vacía la cola).
