@@ -1,4 +1,4 @@
-# Sonora
+# Music
 
 Reproductor de música propio, al estilo de Spotify o Jellyfin: web en GitHub Pages y app de Android.
 
@@ -24,7 +24,7 @@ Formatos: mp3, m4a/aac, flac, ogg/opus y wav.
 
 ## De dónde lee la música
 
-La música **no** se sube a ningún sitio ni va en este repositorio: Sonora la lee directamente de una carpeta tuya.
+La música **no** se sube a ningún sitio ni va en este repositorio: Music la lee directamente de una carpeta tuya.
 
 - **PC (Chrome o Edge):** eliges la carpeta una vez. Si el navegador vuelve a pedir permiso, basta un clic.
 - **Móvil (app de Android):** eliges una carpeta del móvil. Pide el permiso «Acceso a todos los archivos» para ver también carátulas y listas `.m3u`; solo lee, nunca escribe ni borra.

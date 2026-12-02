@@ -1,4 +1,4 @@
-package es.alexvillar.sonora;
+package es.alexvillar.music;
 
 import android.Manifest;
 import android.content.Intent;

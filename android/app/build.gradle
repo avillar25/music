@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "es.alexvillar.sonora"
+    namespace "es.alexvillar.music"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "es.alexvillar.sonora"
+        applicationId "es.alexvillar.music"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())

@@ -68,12 +68,12 @@ jobs:
           fi
 
       - name: Renombrar APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk sonora.apk && rm -f "$RUNNER_TEMP/firma.jks"
+        run: cp android/app/build/outputs/apk/release/app-release.apk music.apk && rm -f "$RUNNER_TEMP/firma.jks"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sonora-apk
-          path: sonora.apk
+          name: music-apk
+          path: music.apk
 
       - name: Sustituir la versión si ya existía (mismo número = mismo cambio)
         if: github.ref == 'refs/heads/main'
@@ -86,7 +86,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
-          name: Sonora v${{ env.VERSION }}
+          name: Music v${{ env.VERSION }}
           make_latest: true
           body_path: notas.md
-          files: sonora.apk
+          files: music.apk

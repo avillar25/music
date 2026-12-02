@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0d">
-<title>Sonora</title>
+<title>Music</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff6a3d'/%3E%3Cpath d='M20 44V22l26-6v22' stroke='%23111' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='44' r='6' fill='%23111'/%3E%3Ccircle cx='42' cy='38' r='6' fill='%23111'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -288,7 +288,7 @@ body.empty-player #player .p-now,body.empty-player #player .p-mid{visibility:hid
 <body class="empty-player">
 <div id="app">
   <aside id="side">
-    <div class="logo"><i><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="#111" stroke-width="2.4" fill="none" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="16" r="3"/></svg></i>Sonora</div>
+    <div class="logo"><i><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="#111" stroke-width="2.4" fill="none" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="16" r="3"/></svg></i>Music</div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot" id="sideFoot"></div>
   </aside>
@@ -1057,7 +1057,7 @@ const PROFILE = '';
 function emptyLibrary() {
   return `<div style="max-width:640px;margin:6vh auto 0">
     <h1 class="big" style="font-size:clamp(28px,5vw,48px)">Tu música, a tu manera</h1>
-    <p class="muted" style="font-size:16px">Elige tu carpeta de música y Sonora la ordena sola: lo que esté en <b style="color:var(--text)">Albumes</b> va a Álbumes, lo que esté en <b style="color:var(--text)">Playlists</b> va a Playlists, y cada artista tiene su perfil.</p>
+    <p class="muted" style="font-size:16px">Elige tu carpeta de música y Music la ordena sola: lo que esté en <b style="color:var(--text)">Albumes</b> va a Álbumes, lo que esté en <b style="color:var(--text)">Playlists</b> va a Playlists, y cada artista tiene su perfil.</p>
     <div class="panel">${sourcePanel()}</div>
     <div class="tree">Música/
 ├── Albumes/
@@ -1199,7 +1199,7 @@ V.biblioteca = () => {
       ${guessed ? `<p class="muted">${plural(guessed, 'canción no estaba', 'canciones no estaban')} dentro de Albumes ni Playlists; las he puesto en Álbumes.</p>` : ''}</div>
     ${store.id === 'local' ? '<div class="panel"><p class="muted" id="estimate" style="margin:0"></p></div>' : ''}
     <div class="panel"><h3>Zona peligrosa</h3><p class="muted" style="margin-top:0">Olvida la biblioteca, portadas, Me gusta y la cola de este dispositivo. Tus archivos de música no se tocan.</p><button class="btn danger" data-act="wipe">Vaciar biblioteca</button></div>
-    <div class="panel changelog"><h3>Sonora ${esc(APP_VERSION)}</h3>${CHANGELOG.map(c => `<b>${esc(c.v)}</b> <span class="muted">${esc(c.date)}</span><p>${esc(c.text)}</p>`).join('')}</div>`;
+    <div class="panel changelog"><h3>Music ${esc(APP_VERSION)}</h3>${CHANGELOG.map(c => `<b>${esc(c.v)}</b> <span class="muted">${esc(c.date)}</span><p>${esc(c.text)}</p>`).join('')}</div>`;
 };
 async function updateEstimate() {
   const el = $('#estimate'); if (!el || !navigator.storage?.estimate) return;
@@ -1212,7 +1212,7 @@ async function renderBanner() {
   if (st === 'ask' && (store.id === 'folder' ? STORES.folder.name() : true)) {
     b.innerHTML = store.id === 'folder'
       ? `<span>Para leer tu carpeta <b>${esc(STORES.folder.name())}</b> el navegador pide volver a dar permiso.</span><button class="btn" data-act="grant">Dar acceso</button>`
-      : `<span>Sonora necesita permiso para leer tu carpeta de música.</span><button class="btn" data-act="grant">Dar acceso</button>`;
+      : `<span>Music necesita permiso para leer tu carpeta de música.</span><button class="btn" data-act="grant">Dar acceso</button>`;
     b.classList.add('show');
   } else b.classList.remove('show');
 }

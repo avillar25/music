@@ -1,6 +1,6 @@
 {
-  "appId": "es.alexvillar.sonora",
-  "appName": "Sonora",
+  "appId": "es.alexvillar.music",
+  "appName": "Music",
   "webDir": "www",
   "android": { "allowMixedContent": false }
 }
