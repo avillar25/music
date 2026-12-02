@@ -1,5 +1,8 @@
 # Cambios
 
+## v1.2.0
+- Botón «♥ Solo Me gusta» en álbumes, playlists y perfiles de artista: muestra y reproduce (también en aleatorio) solo las canciones que tienes en Me gusta.
+
 ## v1.1.0
 - Playlists propias: crea las tuyas y añade cualquier canción a una o varias desde su botón ⋯ → «Añadir a playlist». Puedes quitar canciones, cambiar el nombre o eliminarlas.
 - Artistas: los que vienen juntos («Aitana, Myke Towers», «A & B», «A x B») se separan, cada uno con su perfil. Si tienes una carpeta de artista con ese nombre (p. ej. «Simon & Garfunkel»), se respeta.

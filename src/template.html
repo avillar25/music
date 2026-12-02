@@ -59,6 +59,9 @@ h2 a:hover{color:var(--text);text-decoration:underline}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
 .chip{padding:7px 14px;border-radius:999px;background:var(--panel2);font-size:13px;font-weight:650;color:var(--text)}
 .chip.on{background:var(--text);color:#111}
+.mgchip{display:inline-flex;align-items:center;gap:6px;margin-left:4px}
+.mgchip .mgi{width:15px;height:15px;color:var(--acc)}
+.mgchip.on{background:var(--acc);color:#111}.mgchip.on .mgi{color:#111}
 .empty{padding:60px 20px;text-align:center;color:var(--mute)}
 
 /* ---------- hero header ---------- */
@@ -875,7 +878,7 @@ async function loadCurrent(autoplay) {
   audio.src = url;
   if (autoplay) { try { await audio.play(); } catch {} }
   S.plays[id] = (S.plays[id] || 0) + (autoplay ? 1 : 0); save('plays');
-  if (autoplay) { S.recents = [P.ctx || 'tr:' + id, ...S.recents.filter(x => x !== (P.ctx || 'tr:' + id))].slice(0, 24); save('recents'); }
+  if (autoplay) { const rc = (P.ctx || 'tr:' + id).replace(/\|mg$/, ''); S.recents = [rc, ...S.recents.filter(x => x !== rc)].slice(0, 24); save('recents'); }
   saveSession(); renderPlayer(); markPlaying(); renderQueue(); mediaSession(t);
 }
 function saveSession() { S.session = { list: P.list, base: P.base, pos: P.pos, ctx: P.ctx, t: audio.currentTime || 0 }; save('session'); }
@@ -997,6 +1000,7 @@ function renderNP() {
   bindSeek($('#npSeek')); renderTime();
 }
 function ctxLabel(ctx) {
+  if (ctx.endsWith('|mg')) return ctxLabel(ctx.slice(0, -3)) + ' · Me gusta';
   const [k, ...r] = ctx.split(':'); const id = r.join(':');
   if (k === 'album') return L.albums.get(id)?.title || 'Álbum';
   if (k === 'playlist') return L.playlists.get(id)?.title || 'Playlist';
@@ -1019,6 +1023,7 @@ function toggleLike(id) {
   save('likes');
   document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('on', isLiked(id)); b.innerHTML = ic(isLiked(id) ? 'heart' : 'heartO'); });
   toast(isLiked(id) ? 'Añadida a Me gusta' : 'Quitada de Me gusta');
+  if (/[?&]mg=1/.test(location.hash) || /^#\/(album|playlist|artista)\//.test(location.hash)) { route.keepScroll = true; route(); }
 }
 
 /* =========================================================
@@ -1056,6 +1061,7 @@ function artistCard(a) {
   return `<div class="card round" data-go="#/artista/${enc(a.id)}">${artHTML(a.cover, a.name, '', 'artist', a.name[0]?.toUpperCase())}<b>${esc(a.name)}</b><small>Artista</small><button class="fab" data-playctx="artist:${esc(a.id)}" title="Reproducir">${ic('play')}</button></div>`;
 }
 function ctxIds(ctx) {
+  if (ctx.endsWith('|mg')) return ctxIds(ctx.slice(0, -3)).filter(isLiked);
   const [k, ...r] = ctx.split(':'); const id = r.join(':');
   if (k === 'album') return L.albums.get(id)?.tracks || [];
   if (k === 'playlist') return L.playlists.get(id)?.tracks || [];
@@ -1075,6 +1081,14 @@ function playCtx(ctx, opts = {}) {
   if (P.ctx === ctx && P.cur && !opts.shuffle) { toggle(); return; }
   const ids = ctxIds(ctx); if (!ids.length) return toast('No hay canciones');
   playList(ids, 0, { ctx, ...opts });
+}
+/* Botón «♥ Solo Me gusta · N»: filtra la lista y reproduce solo esas canciones */
+function likedChip(ids, q, base) {
+  const n = ids.filter(isLiked).length; const on = q.get('mg') === '1';
+  if (!n && !on) return '';
+  const qs = new URLSearchParams(q); if (on) qs.delete('mg'); else qs.set('mg', '1');
+  const href = base + (qs.toString() ? '?' + qs : '');
+  return `<a class="chip mgchip ${on ? 'on' : ''}" href="${esc(href)}" title="Mostrar y reproducir solo tus Me gusta">${ic('heart', 'ic mgi')}Solo Me gusta · ${n}</a>`;
 }
 function actionsBar(ctx, extra = '') {
   return `<div class="actions"><button class="bigplay" data-playctx="${esc(ctx)}" data-ctx="${esc(ctx)}" title="Reproducir">${ic(P.ctx === ctx && !audio.paused ? 'pause' : 'play')}</button><button class="iconbtn ${S.shuffle ? 'on' : ''}" data-shufctx="${esc(ctx)}" title="Aleatorio" style="width:44px;height:44px">${ic('shuffle')}</button>${extra}</div>`;
@@ -1170,8 +1184,8 @@ V.album = (q, id) => {
   const more = [...new Set(a.artists.flatMap(n => [...(L.artists.get(norm(n))?.albums || [])]))].filter(x => x !== a.id).map(x => L.albums.get(x));
   return `<div class="hero">${artHTML(a.cover, a.title, '', 'album')}<div class="txt"><div class="kicker">Álbum</div><h1 class="big">${esc(a.title)}</h1>
     <div class="meta">${artistLinks(a.artists)}${a.year ? ' · ' + esc(a.year) : ''} · ${plural(a.tracks.length, 'canción', 'canciones')}, ${fmtLong(a.duration)}</div></div></div>
-    ${actionsBar('album:' + a.id)}
-    ${trackList(a.tracks, { ctx: 'album:' + a.id, num: 'track', album: false, cover: false })}
+    ${(() => { const mg = q.get('mg') === '1', ctx = 'album:' + a.id + (mg ? '|mg' : ''), ids = mg ? a.tracks.filter(isLiked) : a.tracks;
+      return actionsBar(ctx, likedChip(a.tracks, q, '#/album/' + enc(a.id))) + (ids.length ? trackList(ids, { ctx, num: 'track', album: false, cover: false }) : '<div class="empty">Ninguna canción de este álbum está en Me gusta.</div>'); })()}
     ${more.length ? `<h2>Más de ${esc(a.artists[0])} <a href="#/artista/${enc(norm(a.artists[0]))}">Ver perfil</a></h2><div class="row-scroll">${more.map(x => albumCard(x, x.year || 'Álbum')).join('')}</div>` : ''}`;
 };
 V.playlist = (q, id) => {
@@ -1180,8 +1194,9 @@ V.playlist = (q, id) => {
   const arts = [...new Set(p.tracks.flatMap(x => L.tracks.get(x).artists))].slice(0, 4);
   return `<div class="hero">${playlistArt(p)}<div class="txt"><div class="kicker">${p.mine ? 'Tu playlist' : 'Playlist'}</div><h1 class="big">${esc(p.title)}</h1>
     <div class="meta">${arts.length ? artistLinks(arts) + (arts.length >= 4 ? ' y más' : '') + ' · ' : ''}${plural(p.tracks.length, 'canción', 'canciones')}, ${fmtLong(p.duration)}</div></div></div>
-    ${actionsBar('playlist:' + p.id, p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '')}
-    ${p.tracks.length ? trackList(p.tracks, { ctx: 'playlist:' + p.id }) : `<div class="empty">Esta playlist está vacía.<br>Añade canciones con el botón ⋯ de cualquier canción → «Añadir a playlist».</div>`}`;
+    ${(() => { const mg = q.get('mg') === '1', ctx = 'playlist:' + p.id + (mg ? '|mg' : ''), ids = mg ? p.tracks.filter(isLiked) : p.tracks;
+      return actionsBar(ctx, (p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '') + likedChip(p.tracks, q, '#/playlist/' + enc(p.id)))
+        + (ids.length ? trackList(ids, { ctx }) : `<div class="empty">${mg ? 'Ninguna canción de esta playlist está en Me gusta.' : 'Esta playlist está vacía.<br>Añade canciones con el botón ⋯ de cualquier canción → «Añadir a playlist».'}</div>`); })()}`;
 };
 V.artista = (q, id) => {
   const a = L.artists.get(id); if (!a) return notFound();
@@ -1192,13 +1207,16 @@ V.artista = (q, id) => {
   const appears = [...a.appears].map(x => L.albums.get(x));
   const pls = [...a.playlists].map(x => L.playlists.get(x));
   const showAll = q.get('todas') === '1';
+  const mg = q.get('mg') === '1', actx = 'artist:' + a.id + (mg ? '|mg' : '');
+  const list = mg ? songs.filter(isLiked) : songs;
+  const allQ = new URLSearchParams(q); if (showAll) allQ.delete('todas'); else allQ.set('todas', '1');
   return `<div class="hero round">${artHTML(a.cover, a.name, '', 'artist', a.name[0]?.toUpperCase())}<div class="txt"><div class="kicker">Artista</div><h1 class="big">${esc(a.name)}</h1>
     <div class="meta">${[albums.length && plural(albums.length, 'álbum', 'álbumes'), plural(songs.length, 'canción', 'canciones'), pls.length && 'en ' + plural(pls.length, 'playlist', 'playlists')].filter(Boolean).join(' · ')}</div></div></div>
-    ${actionsBar('artist:' + a.id)}
-    <h2>Populares</h2>${trackList(popular, { ctx: 'artist:' + a.id })}
-    ${albums.length ? `<h2>Álbumes</h2><div class="grid">${albums.map(x => albumCard(x, [x.year, plural(x.tracks.length, 'canción', 'canciones')].filter(Boolean).join(' · '))).join('')}</div>` : ''}
-    <h2>Todas sus canciones <a href="#/artista/${enc(a.id)}${showAll ? '' : '?todas=1'}">${showAll ? 'Ver menos' : 'Ver todas (' + songs.length + ')'}</a></h2>
-    ${trackList(showAll ? songs : songs.slice(0, 10), { ctx: 'artist:' + a.id })}
+    ${actionsBar(actx, likedChip(songs, q, '#/artista/' + enc(a.id)))}
+    ${mg ? '' : `<h2>Populares</h2>${trackList(popular, { ctx: 'artist:' + a.id })}`}
+    ${albums.length && !mg ? `<h2>Álbumes</h2><div class="grid">${albums.map(x => albumCard(x, [x.year, plural(x.tracks.length, 'canción', 'canciones')].filter(Boolean).join(' · '))).join('')}</div>` : ''}
+    <h2>${mg ? 'Tus Me gusta de ' + esc(a.name) : 'Todas sus canciones'} ${list.length > 10 ? `<a href="#/artista/${enc(a.id)}${allQ.toString() ? '?' + allQ : ''}">${showAll ? 'Ver menos' : 'Ver todas (' + list.length + ')'}</a>` : ''}</h2>
+    ${trackList(showAll ? list : list.slice(0, 10), { ctx: actx })}
     ${appears.length ? `<h2>Aparece en</h2><div class="row-scroll">${appears.map(x => albumCard(x)).join('')}</div>` : ''}
     ${pls.length ? `<h2>En tus playlists</h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}`;
 };
