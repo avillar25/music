@@ -83,6 +83,9 @@ h2 a:hover{color:var(--text);text-decoration:underline}
 .art.ph svg{width:40%;height:40%;fill:#ffffff88}
 .mosaic{display:grid;grid-template-columns:1fr 1fr}
 .mosaic>span{background:#25252b center/cover no-repeat}
+.fbadge{position:absolute;left:8px;bottom:8px;width:28px;height:28px;border-radius:7px;background:#000b;display:grid;place-items:center}
+.fbadge svg{width:16px;height:16px;fill:var(--acc2)}
+.hero .fbadge{width:40px;height:40px;left:12px;bottom:12px}.hero .fbadge svg{width:22px;height:22px}
 
 /* ---------- cards ---------- */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
@@ -655,7 +658,7 @@ async function scanEntries(items, { copy = false, prune = false, quiet = false, 
     }
     // 2) Listas .m3u
     for (const x of pls) {
-      try { const text = await (await x.getFile()).text(); S.m3u[stripExt(baseName(x.rel))] = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch {}
+      try { const text = await (await x.getFile()).text(); S.m3u[(() => { const c = classify(x.rel); return c.section === 'playlist' && c.inner.length ? stripExt(c.inner.join('/')) : stripExt(baseName(x.rel)); })()] = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch {}
     }
     // 3) Canciones nuevas o cambiadas
     const coverDone = force ? new Set() : new Set(await DB.keys('covers'));
@@ -718,7 +721,7 @@ async function importTrack(x, coverDone, copy) {
     if (!albumArtist && !artist && parts.length >= 3) albumArtist = parts[parts.length - 3];
   } else {
     // Playlists/Nombre de la playlist/canción
-    group = parts.length >= 2 ? parts[0] : 'Sueltas';
+    group = parts.length >= 2 ? parts.slice(0, -1).join('/') : 'Sueltas';
   }
   if (!artist) artist = albumArtist || 'Artista desconocido';
   if (!albumArtist) albumArtist = splitArtists(artist)[0] || artist;
@@ -746,7 +749,7 @@ async function importTrack(x, coverDone, copy) {
 /* =========================================================
    Biblioteca en memoria: álbumes, playlists y artistas
    ========================================================= */
-const L = { tracks: new Map(), albums: new Map(), playlists: new Map(), artists: new Map(), coverKeys: new Set() };
+const L = { tracks: new Map(), albums: new Map(), playlists: new Map(), artists: new Map(), folders: new Map(), coverKeys: new Set() };
 /* Separa "Aitana, Myke Towers", "A & B", "A x B", "A feat. B"…
    Si un nombre coincide con una carpeta de artista tuya (Albumes/Simon & Garfunkel/…), no se parte. */
 let KNOWN_ARTISTS = new Set();
@@ -763,7 +766,7 @@ function artistOf(name) {
 async function loadLibrary() {
   const all = await DB.all('tracks');
   L.coverKeys = new Set(await DB.keys('covers'));
-  L.tracks.clear(); L.albums.clear(); L.playlists.clear(); L.artists.clear();
+  L.tracks.clear(); L.albums.clear(); L.playlists.clear(); L.artists.clear(); L.folders.clear();
   KNOWN_ARTISTS = new Set();
   for (const t of all.values()) { const d = (t.dir || '').split('/'); if (t.section === 'album' && d.length >= 3) KNOWN_ARTISTS.add(norm(d[1])); }
   const EDITABLE = ['title', 'artist', 'album', 'albumArtist', 'track', 'disc', 'year', 'genre'];
@@ -786,9 +789,11 @@ async function loadLibrary() {
       for (const n of t.albumArtists) artistOf(n).albums.add(a.id);
       for (const n of t.artists) if (!t.albumArtists.some(x => norm(x) === norm(n))) artistOf(n).appears.add(a.id);
     } else {
+      const seg = t.path.split('/').slice(1, -1);
+      t.group = seg.length ? seg.join('/') : 'Sueltas';
       const k = 'pl:' + norm(t.group);
       let p = L.playlists.get(k);
-      if (!p) { p = { id: k, title: t.group, tracks: [], added: 0, folder: true }; L.playlists.set(k, p); }
+      if (!p) { p = { id: k, title: t.group.split('/').pop(), path: t.group, tracks: [], added: 0, folder: true }; L.playlists.set(k, p); }
       p.tracks.push(t.id); p.added = Math.max(p.added, t.added);
     }
     for (const n of new Set([...t.artists, ...(t.section === 'album' ? t.albumArtists : [])])) artistOf(n).tracks.add(t.id);
@@ -800,8 +805,30 @@ async function loadLibrary() {
     const ids = lines.map(l => L.tracks.has(l) ? l : byFile.get(norm(baseName(l)))).filter(Boolean);
     if (!ids.length) continue;
     const k = 'pl:' + norm(name);
-    const p = L.playlists.get(k) || { id: k, title: name, tracks: [], added: Date.now(), folder: false };
+    const p = L.playlists.get(k) || { id: k, title: name.split('/').pop(), path: name, tracks: [], added: Date.now(), folder: false };
     p.tracks = [...p.tracks, ...ids]; L.playlists.set(k, p);
+  }
+  // Carpetas de playlists: la misma estructura que tienes dentro de la carpeta Playlists
+  const folderOf = path => {
+    const id = 'pf:' + norm(path); let f = L.folders.get(id);
+    if (!f) {
+      const seg = path.split('/');
+      f = { id, title: seg[seg.length - 1], path, parent: null, folders: new Set(), playlists: new Set(), own: null };
+      L.folders.set(id, f);
+      if (seg.length > 1) { const par = folderOf(seg.slice(0, -1).join('/')); f.parent = par.id; par.folders.add(id); }
+    }
+    return f;
+  };
+  for (const p of L.playlists.values()) {
+    if (!p.path) continue; const seg = p.path.split('/');
+    p.parent = seg.length > 1 ? folderOf(seg.slice(0, -1).join('/')).id : null;
+    if (p.parent) L.folders.get(p.parent).playlists.add(p.id);
+  }
+  // Carpeta con canciones sueltas y además subcarpetas: sus canciones van dentro de la carpeta
+  for (const p of L.playlists.values()) {
+    const f = p.path && L.folders.get('pf:' + norm(p.path)); if (!f) continue;
+    if (p.parent) L.folders.get(p.parent).playlists.delete(p.id);
+    p.parent = f.id; p.own = true; f.own = p.id; f.playlists.add(p.id);
   }
   // Playlists creadas por ti en la app
   for (const mp of S.myPl) L.playlists.set(mp.id, { id: mp.id, title: mp.title, tracks: mp.tracks.filter(id => L.tracks.has(id)), added: mp.created, mine: true });
@@ -833,7 +860,7 @@ async function cover(key) {
 function hydrateArt(root = document) {
   root.querySelectorAll('[data-cover]').forEach(async el => {
     const u = await cover(el.dataset.cover); el.removeAttribute('data-cover');
-    if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.remove('ph'); el.innerHTML = el.classList.contains('keep') ? el.innerHTML : ''; }
+    if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.remove('ph'); if (el.classList.contains('keep')) { el.querySelectorAll(':scope > svg').forEach(x => x.remove()); } else el.innerHTML = ''; }
   });
 }
 const colorCache = new Map();
@@ -1029,6 +1056,7 @@ function ctxLabel(ctx) {
   const [k, ...r] = ctx.split(':'); const id = r.join(':');
   if (k === 'album') return L.albums.get(id)?.title || 'Álbum';
   if (k === 'playlist') return L.playlists.get(id)?.title || 'Playlist';
+  if (k === 'folder') return L.folders.get(id)?.title || 'Carpeta';
   if (k === 'artist') return L.artists.get(id)?.name || 'Artista';
   if (k === 'likes') return 'Me gusta';
   return 'Tu música';
@@ -1079,6 +1107,29 @@ function trackList(ids, { ctx, num = 'index', album = true, cover = true } = {})
 function albumCard(a, sub) {
   return `<div class="card" data-go="#/album/${enc(a.id)}">${artHTML(a.cover, a.title, '', 'album')}<b>${esc(a.title)}</b><small>${esc(sub ?? [a.year, a.artists.join(', ')].filter(Boolean).join(' · '))}</small><button class="fab" data-playctx="album:${esc(a.id)}" title="Reproducir">${ic('play')}</button></div>`;
 }
+function folderTracks(f, seen = new Set()) {
+  const out = [];
+  const add = ids => { for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push(id); } };
+  if (f.own) add(L.playlists.get(f.own)?.tracks || []);
+  for (const pid of sortedPl(f.playlists)) if (pid !== f.own) add(L.playlists.get(pid).tracks);
+  for (const fid of sortedFolders(f.folders)) out.push(...folderTracks(L.folders.get(fid), seen));
+  return out;
+}
+const byTitle = (a, b) => a.title.localeCompare(b.title, 'es', { numeric: true });
+const sortedPl = ids => [...ids].map(id => L.playlists.get(id)).filter(Boolean).sort(byTitle).map(p => p.id);
+const sortedFolders = ids => [...ids].map(id => L.folders.get(id)).filter(Boolean).sort(byTitle).map(f => f.id);
+function folderCount(f) { let pl = 0, n = 0; const walk = x => { pl += [...x.playlists].filter(id => id !== x.own).length + (x.own ? 1 : 0); for (const c of x.folders) walk(L.folders.get(c)); }; walk(f); n = folderTracks(f).length; return { pl, n }; }
+function folderArt(f, cls = '') {
+  const keys = [...new Set(folderTracks(f).map(id => L.tracks.get(id)?.cover).filter(Boolean))].slice(0, 4);
+  const badge = `<span class="fbadge">${ic('folder')}</span>`;
+  if (keys.length >= 4) return `<div class="art mosaic keep ${cls}">${keys.map(k => `<span data-cover="${esc(k)}"></span>`).join('')}${badge}</div>`;
+  const h = hashHue(f.title);
+  return `<div class="art ph keep ${cls}" style="--c1:hsl(${h} 40% 34%);--c2:hsl(${(h + 40) % 360} 35% 16%)" ${keys[0] ? `data-cover="${esc(keys[0])}"` : ''}>${ic('folder')}${badge}</div>`;
+}
+function folderCard(f) {
+  const c = folderCount(f);
+  return `<div class="card" data-go="#/carpeta/${enc(f.id)}">${folderArt(f)}<b>${esc(f.title)}</b><small>Carpeta · ${plural(c.pl, 'playlist', 'playlists')}</small><button class="fab" data-playctx="folder:${esc(f.id)}" title="Reproducir">${ic('play')}</button></div>`;
+}
 function playlistCard(p) {
   return `<div class="card" data-go="#/playlist/${enc(p.id)}">${playlistArt(p)}<b>${esc(p.title)}</b><small>${p.mine ? 'Tuya' : 'Playlist'} · ${plural(p.tracks.length, 'canción', 'canciones')}</small><button class="fab" data-playctx="playlist:${esc(p.id)}" title="Reproducir">${ic('play')}</button></div>`;
 }
@@ -1090,6 +1141,7 @@ function ctxIds(ctx) {
   const [k, ...r] = ctx.split(':'); const id = r.join(':');
   if (k === 'album') return L.albums.get(id)?.tracks || [];
   if (k === 'playlist') return L.playlists.get(id)?.tracks || [];
+  if (k === 'folder') return L.folders.has(id) ? folderTracks(L.folders.get(id)) : [];
   if (k === 'artist') return artistSongs(L.artists.get(id));
   if (k === 'likes') return S.likes.filter(x => L.tracks.has(x));
   if (k === 'all') return sortTracks([...L.tracks.keys()]);
@@ -1128,6 +1180,7 @@ V.inicio = () => {
     const [k, ...rest] = r.split(':'); const id = rest.join(':');
     if (k === 'album' && L.albums.has(id)) return albumCard(L.albums.get(id));
     if (k === 'playlist' && L.playlists.has(id)) return playlistCard(L.playlists.get(id));
+    if (k === 'folder' && L.folders.has(id)) return folderCard(L.folders.get(id));
     if (k === 'artist' && L.artists.has(id)) return artistCard(L.artists.get(id));
     if (k === 'tr' && L.tracks.has(id)) { const t = L.tracks.get(id); return L.albums.has(t.albumKey) ? albumCard(L.albums.get(t.albumKey)) : ''; }
     return '';
@@ -1190,14 +1243,15 @@ V.albumes = (q) => {
 };
 V.playlists = () => {
   const all = [...L.playlists.values()].sort((a, b) => a.title.localeCompare(b.title, 'es'));
-  const mine = all.filter(p => p.mine), folder = all.filter(p => !p.mine);
+  const mine = all.filter(p => p.mine), folder = all.filter(p => !p.mine && !p.parent).sort(byTitle);
+  const topFolders = [...L.folders.values()].filter(f => !f.parent).sort(byTitle);
   const liked = S.likes.filter(x => L.tracks.has(x));
-  return `<h1 class="big">Playlists</h1><div class="meta" style="margin:-4px 0 14px">${plural(all.length, 'playlist', 'playlists')}${mine.length ? ` · ${mine.length} ${mine.length === 1 ? 'tuya' : 'tuyas'}` : ''}</div>
+  return `<h1 class="big">Playlists</h1><div class="meta" style="margin:-4px 0 14px">${plural(all.length, 'playlist', 'playlists')}${L.folders.size ? ' · ' + plural(L.folders.size, 'carpeta', 'carpetas') : ''}${mine.length ? ` · ${mine.length} ${mine.length === 1 ? 'tuya' : 'tuyas'}` : ''}</div>
     <div class="grid">
       <div class="card" data-act="newPl"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></div><b>Nueva playlist</b><small>Créala y añade canciones</small></div>
       <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:#ff6a3d;--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${plural(liked.length, 'canción', 'canciones')}</small></div>
       ${mine.map(playlistCard).join('')}</div>
-    ${folder.length ? `<h2>De tu carpeta Playlists</h2><div class="grid">${folder.map(playlistCard).join('')}</div>` : ''}`;
+    ${folder.length || topFolders.length ? `<h2>De tu carpeta Playlists</h2><div class="grid">${topFolders.map(folderCard).join('')}${folder.map(playlistCard).join('')}</div>` : ''}`;
 };
 V.artistas = () => {
   const arr = [...L.artists.values()].filter(a => a.albums.size || a.tracks.size).sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -1213,11 +1267,25 @@ V.album = (q, id) => {
       return actionsBar(ctx, `<button class="iconbtn" data-editalbum="${esc(a.id)}" title="Editar álbum" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>` + likedChip(a.tracks, q, '#/album/' + enc(a.id))) + (ids.length ? trackList(ids, { ctx, num: 'track', album: false, cover: false }) : '<div class="empty">Ninguna canción de este álbum está en Me gusta.</div>'); })()}
     ${more.length ? `<h2>Más de ${esc(a.artists[0])} <a href="#/artista/${enc(norm(a.artists[0]))}">Ver perfil</a></h2><div class="row-scroll">${more.map(x => albumCard(x, x.year || 'Álbum')).join('')}</div>` : ''}`;
 };
+V.carpeta = (q, id) => {
+  const f = L.folders.get(id); if (!f) return notFound();
+  const tr = folderTracks(f); setHero(tr.map(x => L.tracks.get(x)?.cover).find(Boolean));
+  const c = folderCount(f), par = f.parent && L.folders.get(f.parent);
+  const subs = sortedFolders(f.folders).map(x => L.folders.get(x));
+  const pls = sortedPl(f.playlists).filter(x => x !== f.own).map(x => L.playlists.get(x));
+  const own = f.own && L.playlists.get(f.own);
+  return `<div class="hero">${folderArt(f)}<div class="txt"><div class="kicker">Carpeta${par ? ` · <a href="#/carpeta/${enc(par.id)}" style="text-decoration:underline">${esc(par.title)}</a>` : ''}</div><h1 class="big">${esc(f.title)}</h1>
+    <div class="meta">${[subs.length && plural(subs.length, 'carpeta', 'carpetas'), plural(c.pl, 'playlist', 'playlists'), plural(tr.length, 'canción', 'canciones')].filter(Boolean).join(' · ')}</div></div></div>
+    ${actionsBar('folder:' + f.id)}
+    <div class="grid">
+      ${own ? `<div class="card" data-go="#/playlist/${enc(own.id)}">${playlistArt(own)}<b>Canciones sueltas</b><small>Directamente en ${esc(f.title)} · ${own.tracks.length}</small><button class="fab" data-playctx="playlist:${esc(own.id)}">${ic('play')}</button></div>` : ''}
+      ${subs.map(folderCard).join('')}${pls.map(playlistCard).join('')}</div>`;
+};
 V.playlist = (q, id) => {
   const p = L.playlists.get(id); if (!p) return notFound();
   const k = p.tracks.map(x => L.tracks.get(x)?.cover).find(Boolean); setHero(k);
   const arts = [...new Set(p.tracks.flatMap(x => L.tracks.get(x).artists))].slice(0, 4);
-  return `<div class="hero">${playlistArt(p)}<div class="txt"><div class="kicker">${p.mine ? 'Tu playlist' : 'Playlist'}</div><h1 class="big">${esc(p.title)}</h1>
+  return `<div class="hero">${playlistArt(p)}<div class="txt"><div class="kicker">${p.mine ? 'Tu playlist' : 'Playlist'}${p.parent && L.folders.has(p.parent) ? ` · <a href="#/carpeta/${enc(p.parent)}" style="text-decoration:underline">${esc(L.folders.get(p.parent).title)}</a>` : ''}</div><h1 class="big">${esc(p.title)}</h1>
     <div class="meta">${arts.length ? artistLinks(arts) + (arts.length >= 4 ? ' y más' : '') + ' · ' : ''}${plural(p.tracks.length, 'canción', 'canciones')}, ${fmtLong(p.duration)}</div></div></div>
     ${(() => { const mg = q.get('mg') === '1', ctx = 'playlist:' + p.id + (mg ? '|mg' : ''), ids = mg ? p.tracks.filter(isLiked) : p.tracks;
       return actionsBar(ctx, (p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '') + likedChip(p.tracks, q, '#/playlist/' + enc(p.id)))
@@ -1271,12 +1339,13 @@ function searchResults() {
   const arts = [...L.artists.values()].filter(a => hit(a.name)).slice(0, 12);
   const albs = [...L.albums.values()].filter(a => hit(a.title + ' ' + a.artists.join(' '))).slice(0, 12);
   const pls = [...L.playlists.values()].filter(p => hit(p.title)).slice(0, 12);
+  const fols = [...L.folders.values()].filter(f => hit(f.title)).slice(0, 12);
   const trs = [...L.tracks.values()].filter(t => hit(t.title + ' ' + t.artist + ' ' + t.album)).slice(0, 50).map(t => t.id);
-  if (!arts.length && !albs.length && !pls.length && !trs.length) return `<div class="empty">No hay nada que coincida con «${esc(searchQ)}»</div>`;
+  if (!arts.length && !albs.length && !pls.length && !fols.length && !trs.length) return `<div class="empty">No hay nada que coincida con «${esc(searchQ)}»</div>`;
   return `${trs.length ? `<h2>Canciones</h2>${trackList(trs.slice(0, 50), {})}` : ''}
     ${arts.length ? `<h2>Artistas</h2><div class="row-scroll">${arts.map(artistCard).join('')}</div>` : ''}
     ${albs.length ? `<h2>Álbumes</h2><div class="row-scroll">${albs.map(a => albumCard(a)).join('')}</div>` : ''}
-    ${pls.length ? `<h2>Playlists</h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}`;
+    ${pls.length || fols.length ? `<h2>Playlists</h2><div class="row-scroll">${fols.map(folderCard).join('')}${pls.map(playlistCard).join('')}</div>` : ''}`;
 }
 V.biblioteca = () => {
   const size = [...L.tracks.values()].reduce((s, t) => s + (t.size || 0), 0);
@@ -1321,7 +1390,7 @@ function notFound() { return '<div class="empty">No encuentro esto. Puede que lo
 const NAV = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['megusta', 'Me gusta', 'heart'], ['biblioteca', 'Biblioteca', 'lib']];
 const TABS = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['biblioteca', 'Biblioteca', 'lib']];
 function renderNav(cur) {
-  const sec = { album: 'albumes', playlist: 'playlists', artista: 'artistas' }[cur] || cur;
+  const sec = { album: 'albumes', playlist: 'playlists', carpeta: 'playlists', artista: 'artistas' }[cur] || cur;
   $('#nav').innerHTML = NAV.map(([k, l, i], n) => (n === 5 ? '<hr>' : '') + `<a href="#/${k}" class="${k === sec ? 'on' : ''}">${ic(i)}${l}</a>`).join('');
   $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<a href="#/${k}" class="${k === sec ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
 }
@@ -1331,7 +1400,7 @@ function route() {
   const [path, qs] = h.split('?'); const [name, ...rest] = path.split('/');
   const fn = V[name] || V.inicio; const q = new URLSearchParams(qs || '');
   lists.clear();
-  if (!['album', 'playlist', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', '#2a2a31');
+  if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', '#2a2a31');
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
   renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView();
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;

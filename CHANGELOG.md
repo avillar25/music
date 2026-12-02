@@ -1,5 +1,9 @@
 # Cambios
 
+## v1.5.0
+- Carpetas de playlists: la sección Playlists respeta la estructura de tu carpeta Playlists. Una carpeta con subcarpetas (p. ej. Tiraeras) se ve como carpeta y dentro están sus playlists, a cualquier profundidad. Las carpetas se pueden reproducir enteras o en aleatorio.
+- Orden natural de los nombres (2019, 2020… y 2 antes que 10).
+
 ## v1.4.0
 - Guardar en el archivo: en el PC, al editar canciones o álbumes MP3 se escriben las etiquetas del propio archivo (como Mp3tag). Solo cambian los campos editados; carátula, letras y demás se conservan.
 - Releer del archivo: en el ⋯ de cada canción y en «Editar álbum», para recoger cambios hechos con Mp3tag. En Biblioteca, «Releer todos los metadatos» vuelve a leer toda la música.
