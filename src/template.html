@@ -37,6 +37,9 @@ svg{display:block}
 #main{position:relative;overflow-y:auto;scroll-behavior:auto}
 #heroBg{position:absolute;inset:0 0 auto 0;height:360px;pointer-events:none;transition:background .5s;background:linear-gradient(180deg,var(--hero,#2a2a31) 0%,transparent 100%);opacity:.55}
 #view{position:relative;padding:22px 28px 40px;min-height:100%}
+#view-wrap:has(#banner:not(.show)){display:none}
+#view-wrap + #view{padding-top:0}
+#view-wrap:has(#banner:not(.show)) + #view{padding-top:22px}
 #queue{width:320px;display:none;flex-direction:column}
 body.q-open #queue{display:flex}
 #queue header{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 8px;font-weight:800}
@@ -215,6 +218,26 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 #busy b{display:block;margin-bottom:2px}
 #busy small{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+/* ---------- aviso y selector de carpeta ---------- */
+#banner{display:none;align-items:center;gap:12px;flex-wrap:wrap;background:#ff6a3d1f;border:1px solid #ff6a3d55;border-radius:12px;padding:12px 16px;margin:0 0 16px;position:relative}
+#banner.show{display:flex}
+#banner span{flex:1;min-width:200px}
+.src-cur{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--panel);margin:10px 0 14px}
+.src-cur .ic{color:var(--acc);flex:none}
+.src-cur small{display:block;color:var(--mute)}
+.src-btns{display:flex;gap:8px;flex-wrap:wrap}
+#picker{position:fixed;inset:0;z-index:50;background:#000a;display:none;align-items:flex-end;justify-content:center}
+#picker.open{display:flex}
+#picker .box{background:var(--panel2);width:100%;max-width:520px;max-height:80dvh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding-bottom:var(--safe-b)}
+#picker header{padding:16px 18px 8px}
+#picker header b{display:block;font-size:17px}
+#picker header small{color:var(--mute);word-break:break-all}
+#picker .list{overflow-y:auto;padding:4px 8px}
+#picker .list button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 10px;border-radius:8px;text-align:left}
+#picker .list button:hover{background:var(--hover)}
+#picker .list .ic{color:var(--mute)}
+#picker footer{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)}
+
 /* ---------- tabs (mobile) ---------- */
 #tabs{display:none}
 
@@ -225,6 +248,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   #side,#queue{display:none!important}
   #main{border-radius:0;background:var(--bg)}
   #view{padding:14px 16px 30px}
+  #view-wrap{padding:12px 16px 0!important}
   #heroBg{height:300px}
   h1.big{letter-spacing:-1px}
   .hero{flex-direction:column;align-items:center;text-align:center;padding-top:6px}
@@ -268,7 +292,7 @@ body.empty-player #player .p-now,body.empty-player #player .p-mid{visibility:hid
     <nav class="nav" id="nav"></nav>
     <div class="side-foot" id="sideFoot"></div>
   </aside>
-  <main id="main"><div id="heroBg"></div><div id="view"></div></main>
+  <main id="main"><div id="heroBg"></div><div id="view-wrap" style="position:relative;padding:22px 28px 0"><div id="banner"></div></div><div id="view"></div></main>
   <aside id="queue"><header>Cola <button class="iconbtn" data-act="toggleQueue" title="Cerrar"><svg class="ic" viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></header><div class="qbody" id="qbody"></div></aside>
 </div>
 
@@ -297,6 +321,7 @@ body.empty-player #player .p-now,body.empty-player #player .p-mid{visibility:hid
 
 <section id="np"><div class="npbg"></div><div class="npin" id="npIn"></div></section>
 <div id="scrim"></div>
+<div id="picker"><div class="box"><header><b>Elige tu carpeta de música</b><small id="pkPath"></small></header><div class="list" id="pkList"></div><footer><button class="btn ghost" data-act="pkClose">Cancelar</button><button class="btn" data-act="pkUse">Usar esta carpeta</button></footer></div></div>
 <div id="menu"></div>
 <div id="toast"></div>
 <div id="busy"><b id="busyT">Subiendo…</b><small id="busyS"></small><div class="progress"><i id="busyP"></i></div><small id="busyN"></small></div>
@@ -391,33 +416,87 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, volume: 1, shuffle: false, repeat: 'off', session: null };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '' };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); }
 
 /* =========================================================
-   ALMACÉN DE LA MÚSICA (enchufable)
-   Cada almacén implementa: save(path, file), url(path), remove(path), clear()
-   'local' guarda los archivos en este navegador (provisional, para probar).
-   Aquí se conectará el almacén en la nube elegido (Cloudflare R2, OneDrive…)
-   para que la web y la app del móvil lean la misma música al momento.
+   DE DÓNDE SE LEE LA MÚSICA
+   - folder: carpeta del PC (Chrome/Edge). Se lee directamente, no se copia nada.
+   - device: carpeta del móvil (app de Android). Se lee directamente, no se copia nada.
+   - local:  copia los archivos dentro del navegador (solo para navegadores sin acceso a carpetas).
+   Todos devuelven la misma lista: { rel, size, mtime, getFile() } con rel relativo a la carpeta elegida.
    ========================================================= */
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+const MF = NATIVE ? window.Capacitor.Plugins?.MusicFolder : null;
+const isMusicFile = n => AUDIO_RE.test(n) || IMG_RE.test(n) || PL_RE.test(n);
 const STORES = {
+  folder: {
+    id: 'folder', label: 'Carpeta de este PC', supported: !NATIVE && 'showDirectoryPicker' in window,
+    root: null,
+    async status() {
+      this.root ||= await DB.get('kv', 'folderHandle') || null;
+      if (!this.root) return 'none';
+      try { return (await this.root.queryPermission({ mode: 'read' })) === 'granted' ? 'ok' : 'ask'; } catch { return 'ask'; }
+    },
+    async grant() { try { return (await this.root.requestPermission({ mode: 'read' })) === 'granted'; } catch { return false; } },
+    async setRoot(h) { this.root = h; await DB.put('kv', 'folderHandle', h); },
+    name() { return this.root?.name || ''; },
+    async list() {
+      const out = [];
+      const walk = async (dir, base) => {
+        for await (const [n, h] of dir.entries()) {
+          if (n.startsWith('.')) continue;
+          const rel = base ? base + '/' + n : n;
+          if (h.kind === 'directory') await walk(h, rel);
+          else if (isMusicFile(n)) { const f = await h.getFile(); out.push({ rel, size: f.size, mtime: f.lastModified, getFile: () => h.getFile() }); }
+        }
+      };
+      await walk(this.root, ''); return out;
+    },
+    async file(rel) {
+      let d = this.root; const seg = rel.split('/');
+      for (const x of seg.slice(0, -1)) d = await d.getDirectoryHandle(x);
+      return (await d.getFileHandle(seg[seg.length - 1])).getFile();
+    },
+    async url(src) { try { return URL.createObjectURL(await this.file(src)); } catch { return null; } },
+    async clear() {},
+  },
+  device: {
+    id: 'device', label: 'Carpeta del móvil', supported: !!MF, base: '',
+    async status() {
+      const r = await MF.check(); this.base = r.root;
+      if (!r.granted) return 'ask';
+      return S.devicePath ? 'ok' : 'none';
+    },
+    async grant() { await MF.request(); waitingGrant = true; return false; },
+    name() { return S.devicePath || ''; },
+    path(rel) { return (this.base + '/' + S.devicePath + '/' + rel).replace(/\/+/g, '/'); },
+    url(rel) { return window.Capacitor.convertFileSrc('file://' + this.path(rel).split('/').map(encodeURIComponent).join('/')); },
+    async read(rel, partial) {
+      const r = await fetch(this.url(rel), partial ? { headers: { Range: 'bytes=0-2097151' } } : {});
+      if (!r.ok && r.status !== 206) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    },
+    async list() {
+      const r = await MF.list({ path: S.devicePath });
+      return r.files.filter(f => isMusicFile(f.rel)).map(f => ({ ...f, url: this.url(f.rel), getFile: () => this.read(f.rel, AUDIO_RE.test(f.rel)) }));
+    },
+    async clear() {},
+  },
   local: {
-    id: 'local', label: 'Este navegador', desc: 'Los archivos se guardan dentro de este navegador. Sirve para probar; no se ve desde otros dispositivos.',
+    id: 'local', label: 'Copia en este navegador', supported: true,
+    async status() { return 'ok'; },
+    name() { return ''; },
     async save(path, file) { await DB.put('files', path, file); },
     async url(path) { const b = await DB.get('files', path); return b ? URL.createObjectURL(b) : null; },
-    async remove(path) { await DB.del('files', path); },
     async clear() { await DB.clear('files'); },
   },
 };
-const PENDING_STORES = [
-  { label: 'Cloudflare R2', desc: '10 GB gratis, luego céntimos al mes. Subes la carpeta desde aquí.' },
-  { label: 'OneDrive', desc: 'Subes la carpeta a OneDrive y la app la lee con tu cuenta Microsoft.' },
-  { label: 'Google Drive', desc: 'Igual que OneDrive, con tu cuenta de Google.' },
-];
+const defaultSource = () => STORES.device.supported ? 'device' : STORES.folder.supported ? 'folder' : 'local';
 let store = STORES.local;
+let waitingGrant = false;
 
 /* =========================================================
    Clasificación de carpetas e importación
@@ -470,8 +549,8 @@ function readTags(file) {
 function probeDuration(file) {
   return new Promise(res => {
     const a = document.createElement('audio'); a.preload = 'metadata';
-    const u = URL.createObjectURL(file);
-    const end = v => { clearTimeout(to); URL.revokeObjectURL(u); a.removeAttribute('src'); res(v); };
+    const u = typeof file === 'string' ? file : URL.createObjectURL(file);
+    const end = v => { clearTimeout(to); if (u.startsWith('blob:')) URL.revokeObjectURL(u); a.removeAttribute('src'); res(v); };
     const to = setTimeout(() => end(0), 6000);
     a.onloadedmetadata = () => end(isFinite(a.duration) ? a.duration : 0);
     a.onerror = () => end(0);
@@ -480,55 +559,93 @@ function probeDuration(file) {
 }
 
 let importing = false;
-async function importFiles(items) {
-  if (importing) return toast('Ya hay una subida en marcha');
-  items = items.filter(x => x.file && x.rel && !baseName(x.rel).startsWith('.'));
+const sigOf = x => (x.size || 0) + ':' + (x.mtime || 0);
+function busyShow(t, sub = '') { $('#busy').classList.add('show'); $('#busyT').textContent = t; $('#busyS').textContent = sub; $('#busyP').style.width = '0%'; $('#busyN').textContent = ''; }
+function busyHide() { $('#busy').classList.remove('show'); }
+
+/* Lee una lista de archivos y actualiza la biblioteca.
+   copy: guarda una copia en el navegador (modo "local").
+   prune: quita de la biblioteca lo que ya no está en la carpeta (modos carpeta). */
+async function scanEntries(items, { copy = false, prune = false, quiet = false } = {}) {
+  if (importing) return toast('Ya estoy leyendo la música, espera un momento');
+  items = items.filter(x => x.rel && !baseName(x.rel).startsWith('.'));
   const audio = items.filter(x => AUDIO_RE.test(x.rel));
   const imgs = items.filter(x => IMG_RE.test(x.rel));
   const pls = items.filter(x => PL_RE.test(x.rel));
-  if (!audio.length && !pls.length) return toast('No he encontrado canciones en lo que has elegido');
+  if (copy && !audio.length && !pls.length) return toast('No he encontrado canciones en lo que has elegido');
   importing = true;
-  try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch {}
-  const busy = $('#busy'); busy.classList.add('show');
-  const total = audio.length; let done = 0, fails = 0;
-  const upd = (name) => { $('#busyT').textContent = `Subiendo música… ${done}/${total}`; $('#busyS').textContent = name || ''; $('#busyP').style.width = (total ? done / total * 100 : 100) + '%'; };
-  upd('Preparando…');
-
-  // 1) Portadas sueltas en carpetas (cover.jpg, folder.jpg…) e imágenes de artista
-  const byDir = {};
-  for (const x of imgs) { const c = classify(x.rel); (byDir[dirOf(c.path)] ||= []).push({ ...x, c }); }
-  for (const [dir, list] of Object.entries(byDir)) {
-    list.sort((a, b) => rankImg(a.rel) - rankImg(b.rel));
-    const best = list[0]; const key = 'dir:' + dir;
-    await DB.put('covers', key, best.file); S.dirCovers[dir] = key;
-    if (best.c.section === 'album' && best.c.inner.length === 2) S.artistPics[norm(best.c.inner[0])] = key;
-  }
-  // 2) Listas .m3u
-  for (const x of pls) {
-    const c = classify(x.rel);
-    const lines = (await x.file.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
-    S.m3u[stripExt(baseName(x.rel))] = lines;
-  }
-  // 3) Canciones
-  const coverDone = new Set(await DB.keys('covers'));
-  let i = 0;
-  const worker = async () => {
-    while (i < audio.length) {
-      const x = audio[i++];
-      try { await importTrack(x, coverDone); } catch (e) { fails++; console.warn('No se pudo importar', x.rel, e); }
-      done++; upd(x.rel);
+  try {
+    if (copy) { try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch {} }
+    const existing = await DB.all('tracks');
+    const bySrc = new Map(); for (const t of existing.values()) bySrc.set(t.src || t.path, t);
+    const todo = copy ? audio : audio.filter(x => { const t = bySrc.get(x.rel); return !t || t.sig !== sigOf(x); });
+    let removed = 0;
+    if (prune) {
+      const present = new Set(audio.map(x => x.rel));
+      for (const t of existing.values()) if (!present.has(t.src || t.path)) { await DB.del('tracks', t.id); removed++; }
+      S.dirCovers = {}; S.artistPics = {}; S.m3u = {};
     }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-  save('dirCovers'); save('artistPics'); save('m3u');
-  await loadLibrary();
-  busy.classList.remove('show'); importing = false;
-  toast(`Listo: ${plural(total - fails, 'canción añadida', 'canciones añadidas')}` + (fails ? ` (${fails} con error)` : ''));
-  route();
+    const total = todo.length; let done = 0, fails = 0;
+    const upd = name => { $('#busyT').textContent = `Leyendo música… ${done}/${total}`; $('#busyS').textContent = name || ''; $('#busyP').style.width = (total ? done / total * 100 : 100) + '%'; $('#busyN').textContent = total > 30 ? 'La primera vez tarda un poco; luego solo lee lo nuevo.' : ''; };
+    if (total || !quiet) { busyShow('Leyendo música…'); upd('Preparando…'); }
+
+    // 1) Portadas sueltas (cover.jpg, folder.jpg…) e imágenes de artista
+    const byDir = {};
+    for (const x of imgs) { const c = classify(x.rel); (byDir[dirOf(c.path)] ||= []).push({ ...x, c }); }
+    for (const [dir, list] of Object.entries(byDir)) {
+      list.sort((a, b) => rankImg(a.rel) - rankImg(b.rel));
+      const best = list[0]; const key = 'dir:' + dir;
+      if (copy || S.imgSig[key] !== sigOf(best)) { try { await DB.put('covers', key, await best.getFile()); S.imgSig[key] = sigOf(best); coverURL.delete(key); colorCache.delete(key); } catch { continue; } }
+      S.dirCovers[dir] = key;
+      if (best.c.section === 'album' && best.c.inner.length === 2) S.artistPics[norm(best.c.inner[0])] = key;
+    }
+    // 2) Listas .m3u
+    for (const x of pls) {
+      try { const text = await (await x.getFile()).text(); S.m3u[stripExt(baseName(x.rel))] = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch {}
+    }
+    // 3) Canciones nuevas o cambiadas
+    const coverDone = new Set(await DB.keys('covers'));
+    let i = 0;
+    const worker = async () => {
+      while (i < todo.length) {
+        const x = todo[i++];
+        try { await importTrack(x, coverDone, copy); } catch (e) { fails++; console.warn('No se pudo leer', x.rel, e); }
+        done++; upd(x.rel);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    save('dirCovers'); save('artistPics'); save('m3u'); save('imgSig');
+    await loadLibrary();
+    const added = total - fails;
+    if (!quiet || added || removed || fails) {
+      const parts = [];
+      if (added) parts.push(plural(added, 'canción nueva', 'canciones nuevas'));
+      if (removed) parts.push(plural(removed, 'quitada', 'quitadas'));
+      if (fails) parts.push(fails + ' con error');
+      toast(parts.length ? 'Listo: ' + parts.join(', ') : 'Todo al día');
+    }
+  } finally { busyHide(); importing = false; }
+  route.keepScroll = true; route();
+}
+
+/* Vuelve a leer la carpeta elegida (al abrir la app y con "Buscar cambios") */
+async function syncSource({ quiet = false } = {}) {
+  if (!store.list) return;
+  const st = await store.status();
+  if (st !== 'ok') { renderBanner(); return; }
+  renderBanner();
+  if (!quiet) busyShow('Buscando música en tu carpeta…');
+  let entries;
+  try { entries = await store.list(); }
+  catch (e) { busyHide(); toast('No puedo leer la carpeta: ' + (e.message || e)); return; }
+  busyHide();
+  await scanEntries(entries, { prune: true, quiet });
 }
 function rankImg(p) { const n = norm(stripExt(baseName(p))); const i = COVER_NAMES.indexOf(n); return i < 0 ? 99 : i; }
 
-async function importTrack({ file, rel }, coverDone) {
+async function importTrack(x, coverDone, copy) {
+  const rel = x.rel;
+  const file = await x.getFile();
   if (!file.size) throw new Error('Archivo vacío');
   const c = classify(rel);
   const parts = c.inner;
@@ -559,10 +676,10 @@ async function importTrack({ file, rel }, coverDone) {
       await DB.put('covers', picKey, new Blob([new Uint8Array(p.data)], { type: p.format || 'image/jpeg' }));
     }
   }
-  const duration = await probeDuration(file);
-  await store.save(c.path, file);
+  const duration = await probeDuration(x.url || file);
+  if (copy) await STORES.local.save(c.path, file);
   const tr = {
-    id: c.path, path: c.path, section: c.section, group, title, artist, albumArtist, album: album || '',
+    id: c.path, path: c.path, src: copy ? c.path : rel, sig: sigOf(x), section: c.section, group, title, artist, albumArtist, album: album || '',
     track: parseInt(tags.track) || parseInt(fname) || 0, disc: parseInt(tags.disc) || 1,
     year: (String(tags.year || '').match(/\d{4}/) || [''])[0], genre: tags.genre || '',
     duration, picKey, dir: dirOf(c.path), size: file.size, added: Date.now(),
@@ -702,9 +819,9 @@ async function playList(ids, start = 0, opts = {}) {
 async function loadCurrent(autoplay) {
   const id = P.list[P.pos]; const t = L.tracks.get(id); if (!t) return;
   P.cur = id;
-  const url = await store.url(t.path);
-  if (!url) { toast('No encuentro el archivo de «' + t.title + '»'); return; }
-  if (P.url) URL.revokeObjectURL(P.url); P.url = url;
+  const url = await store.url(t.src || t.path);
+  if (!url) { audio.removeAttribute('src'); if (autoplay) { toast(store.id === 'folder' ? 'Da acceso a tu carpeta de música para reproducir' : 'No encuentro el archivo de «' + t.title + '»'); renderBanner(); } renderPlayer(); return; }
+  if (P.url?.startsWith('blob:')) URL.revokeObjectURL(P.url); P.url = url;
   audio.src = url;
   if (autoplay) { try { await audio.play(); } catch {} }
   S.plays[id] = (S.plays[id] || 0) + (autoplay ? 1 : 0); save('plays');
@@ -724,7 +841,7 @@ async function prev() {
   if (audio.currentTime > 3 || P.pos <= 0) { audio.currentTime = 0; return; }
   P.pos--; await loadCurrent(true);
 }
-function toggle() { if (!P.cur) { const ids = [...L.tracks.keys()]; if (ids.length) playList(sortTracks(ids), 0, { shuffle: true }); return; } audio.paused ? audio.play() : audio.pause(); }
+function toggle() { if (P.cur && !audio.currentSrc) { loadCurrent(true); return; } if (!P.cur) { const ids = [...L.tracks.keys()]; if (ids.length) playList(sortTracks(ids), 0, { shuffle: true }); return; } audio.paused ? audio.play() : audio.pause(); }
 function setShuffle(on) {
   S.shuffle = on; save('shuffle');
   if (P.cur) { const rest = P.base.filter(x => x !== P.cur); P.list = on ? [P.cur, ...shuffled(rest)] : P.base.slice(); P.pos = P.list.indexOf(P.cur); saveSession(); renderQueue(); }
@@ -940,8 +1057,8 @@ const PROFILE = '';
 function emptyLibrary() {
   return `<div style="max-width:640px;margin:6vh auto 0">
     <h1 class="big" style="font-size:clamp(28px,5vw,48px)">Tu música, a tu manera</h1>
-    <p class="muted" style="font-size:16px">Sube tu carpeta de música y Sonora la ordena sola: lo que esté en <b style="color:var(--text)">Albumes</b> va a Álbumes, lo que esté en <b style="color:var(--text)">Playlists</b> va a Playlists, y cada artista tiene su perfil.</p>
-    ${uploadPanel()}
+    <p class="muted" style="font-size:16px">Elige tu carpeta de música y Sonora la ordena sola: lo que esté en <b style="color:var(--text)">Albumes</b> va a Álbumes, lo que esté en <b style="color:var(--text)">Playlists</b> va a Playlists, y cada artista tiene su perfil.</p>
+    <div class="panel">${sourcePanel()}</div>
     <div class="tree">Música/
 ├── Albumes/
 │   └── Artista/
@@ -949,6 +1066,25 @@ function emptyLibrary() {
 └── Playlists/
     ├── Para correr/          ← canciones sueltas
     └── Verano.m3u            ← o listas .m3u</div></div>`;
+}
+function sourcePanel() { setTimeout(fillSourcePanel, 0); return '<div id="srcPanel"><div class="muted">Comprobando tu carpeta…</div></div>'; }
+async function fillSourcePanel() {
+  const el = $('#srcPanel'); if (!el) return;
+  const st = await store.status().catch(() => 'none');
+  const howTo = `<p class="muted" style="margin:0 0 4px">Elige la carpeta que contiene <b style="color:var(--text)">Albumes</b> y <b style="color:var(--text)">Playlists</b>. La leo directamente desde ahí, sin copiar ni subir nada; cada vez que abras la app miro si has añadido o quitado canciones.</p>`;
+  let html = '';
+  if (store.id === 'device') {
+    html = howTo + `<div class="src-cur">${ic('folder')}<div><b>${S.devicePath ? esc('/' + S.devicePath) : 'Ninguna carpeta elegida'}</b><small>${st === 'ask' ? 'Falta el permiso de acceso a archivos' : 'Carpeta del móvil'}</small></div></div>
+      <div class="src-btns">${st === 'ask' ? `<button class="btn" data-act="grant">Dar acceso a los archivos</button>` : `<button class="btn" data-act="pickDevice">${ic('folder')}${S.devicePath ? 'Cambiar carpeta' : 'Elegir carpeta'}</button>${S.devicePath ? '<button class="btn ghost" data-act="rescan">Buscar cambios</button>' : ''}`}</div>`;
+  } else if (store.id === 'folder') {
+    const n = STORES.folder.name();
+    html = howTo + `<div class="src-cur">${ic('folder')}<div><b>${n ? esc(n) : 'Ninguna carpeta elegida'}</b><small>${st === 'ask' ? 'El navegador pide volver a dar permiso' : 'Carpeta de este PC'}</small></div></div>
+      <div class="src-btns">${st === 'ask' ? '<button class="btn" data-act="grant">Dar acceso a la carpeta</button>' : ''}<button class="btn ${st === 'ask' ? 'ghost' : ''}" data-act="pickFolder">${ic('folder')}${n ? 'Cambiar carpeta' : 'Elegir carpeta'}</button>${n && st === 'ok' ? '<button class="btn ghost" data-act="rescan">Buscar cambios</button>' : ''}</div>
+      <p class="muted" style="font-size:13px;margin:12px 0 0">También puedes arrastrar la carpeta a esta ventana.</p>`;
+  } else {
+    html = `<p class="muted" style="margin:0 0 10px">Este navegador no puede leer carpetas directamente, así que la música se copia dentro del navegador. En Chrome o Edge del PC, y en la app del móvil, se lee directamente de tu carpeta.</p>` + uploadPanel();
+  }
+  el.innerHTML = html;
 }
 function uploadPanel() {
   return `<div class="drop" id="drop">${ic('upload', 'ic')}<p style="margin:8px 0 14px">Arrastra aquí tu carpeta de música (la que contiene <b>Albumes</b> y <b>Playlists</b>)<br><small>o elige con los botones. Puedes subir solo una de las dos, o volver a subir para añadir más.</small></p>
@@ -1053,7 +1189,7 @@ V.biblioteca = () => {
   const guessed = [...L.tracks.values()].filter(t => !/^(albumes|albums|album|discos|playlists|playlist|listas)/i.test(norm(t.path))).length;
   setTimeout(updateEstimate, 0);
   return `<h1 class="big">Biblioteca</h1>
-    <div class="panel"><h3>Subir música</h3><p class="muted" style="margin-top:0">Detecto solo dónde va cada cosa: carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Las carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p>${uploadPanel()}</div>
+    <div class="panel"><h3>Tu carpeta de música</h3>${sourcePanel()}<p class="muted" style="font-size:13px;margin:12px 0 0">Carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p></div>
     <div class="panel"><h3>Tu biblioteca</h3><div class="stats">
       <div class="stat"><b>${L.tracks.size}</b><span>canciones</span></div>
       <div class="stat"><b>${L.albums.size}</b><span>álbumes (${nA} canciones)</span></div>
@@ -1061,17 +1197,24 @@ V.biblioteca = () => {
       <div class="stat"><b>${L.artists.size}</b><span>artistas</span></div>
       <div class="stat"><b>${fmtBytes(size)}</b><span>de música</span></div></div>
       ${guessed ? `<p class="muted">${plural(guessed, 'canción no estaba', 'canciones no estaban')} dentro de Albumes ni Playlists; las he puesto en Álbumes.</p>` : ''}</div>
-    <div class="panel"><h3>Dónde se guarda la música</h3>
-      <div class="store-opt on"><span class="dot"></span><div><b>${esc(store.label)}</b><small>${esc(store.desc)}</small></div><span class="tag">EN USO</span></div>
-      ${PENDING_STORES.map(s => `<div class="store-opt"><span class="dot"></span><div><b>${esc(s.label)}</b><small>${esc(s.desc)}</small></div><span class="tag">PENDIENTE</span></div>`).join('')}
-      <p class="muted" id="estimate" style="margin-bottom:0"></p></div>
-    <div class="panel"><h3>Zona peligrosa</h3><p class="muted" style="margin-top:0">Borra toda la música, portadas, me gusta y la cola de este dispositivo.</p><button class="btn danger" data-act="wipe">Vaciar biblioteca</button></div>
+    ${store.id === 'local' ? '<div class="panel"><p class="muted" id="estimate" style="margin:0"></p></div>' : ''}
+    <div class="panel"><h3>Zona peligrosa</h3><p class="muted" style="margin-top:0">Olvida la biblioteca, portadas, Me gusta y la cola de este dispositivo. Tus archivos de música no se tocan.</p><button class="btn danger" data-act="wipe">Vaciar biblioteca</button></div>
     <div class="panel changelog"><h3>Sonora ${esc(APP_VERSION)}</h3>${CHANGELOG.map(c => `<b>${esc(c.v)}</b> <span class="muted">${esc(c.date)}</span><p>${esc(c.text)}</p>`).join('')}</div>`;
 };
 async function updateEstimate() {
   const el = $('#estimate'); if (!el || !navigator.storage?.estimate) return;
   const e = await navigator.storage.estimate();
   el.textContent = `Espacio usado en este navegador: ${fmtBytes(e.usage)} de ${fmtBytes(e.quota)} disponibles.`;
+}
+async function renderBanner() {
+  const b = $('#banner'); if (!b) return;
+  const st = await store.status().catch(() => 'none');
+  if (st === 'ask' && (store.id === 'folder' ? STORES.folder.name() : true)) {
+    b.innerHTML = store.id === 'folder'
+      ? `<span>Para leer tu carpeta <b>${esc(STORES.folder.name())}</b> el navegador pide volver a dar permiso.</span><button class="btn" data-act="grant">Dar acceso</button>`
+      : `<span>Sonora necesita permiso para leer tu carpeta de música.</span><button class="btn" data-act="grant">Dar acceso</button>`;
+    b.classList.add('show');
+  } else b.classList.remove('show');
 }
 function notFound() { return '<div class="empty">No encuentro esto. Puede que lo hayas borrado.</div>'; }
 
@@ -1133,16 +1276,35 @@ document.addEventListener('click', async e => {
   else if (act === 'closeNP') closeNP();
   else if (act === 'mute') { audio.muted = !audio.muted; renderVol(); }
   else if (act === 'pickDir') $('#pickDir').click();
+  else if (act === 'pickFolder') {
+    try { await STORES.folder.setRoot(await window.showDirectoryPicker({ id: 'sonora-musica', mode: 'read' })); } catch { return; }
+    await useSource('folder');
+  }
+  else if (act === 'pickDevice') { const st = await store.status(); if (st === 'ask') { await store.grant(); return; } openPicker(); }
+  else if (act === 'pkClose') $('#picker').classList.remove('open');
+  else if (act === 'pkUse') { $('#picker').classList.remove('open'); S.devicePath = pkPath; save('devicePath'); await DB.put('kv', 'devicePath', pkPath); await useSource('device'); }
+  else if (act === 'grant') { const ok = await store.grant(); if (ok) await syncSource(); fillSourcePanel(); }
+  else if (act === 'rescan') syncSource();
   else if (act === 'pickFiles') $('#pickFiles').click();
   else if (act === 'wipe') {
     if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez para borrarlo todo'; setTimeout(() => { el.classList.remove('armed'); el.textContent = 'Vaciar biblioteca'; }, 4000); return; }
     audio.pause(); audio.removeAttribute('src'); P.list = []; P.base = []; P.cur = null; P.pos = -1;
     await store.clear(); await DB.clear('tracks'); await DB.clear('covers'); await DB.clear('kv');
-    Object.assign(S, { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, session: null });
+    await DB.put('kv', 'source', S.source); if (S.devicePath) await DB.put('kv', 'devicePath', S.devicePath);
+    if (STORES.folder.root) await DB.put('kv', 'folderHandle', STORES.folder.root);
+    Object.assign(S, { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, session: null });
     coverURL.clear(); colorCache.clear(); await loadLibrary(); renderPlayer(); toast('Biblioteca vaciada'); location.hash = '#/inicio'; route();
+    if (store.list) syncSource();
   }
 });
 document.addEventListener('dblclick', e => e.preventDefault());
+
+async function useSource(id) {
+  if (S.source === 'local' && id !== 'local') await STORES.local.clear();
+  S.source = id; save('source'); await DB.put('kv', 'source', id); store = STORES[id];
+  await syncSource();
+  fillSourcePanel();
+}
 
 /* Menú contextual de canción */
 function openMenu(id, anchor) {
@@ -1180,8 +1342,8 @@ addEventListener('keydown', e => {
 
 /* Subida: botones y arrastrar */
 for (const id of ['pickDir', 'pickFiles']) $('#' + id).addEventListener('change', e => {
-  const files = [...e.target.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
-  e.target.value = ''; importFiles(files);
+  const files = [...e.target.files].map(f => ({ rel: f.webkitRelativePath || f.name, size: f.size, mtime: f.lastModified, getFile: async () => f }));
+  e.target.value = ''; scanEntries(files, { copy: true });
 });
 let dragN = 0;
 addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragN++; document.body.classList.add('dragging'); } });
@@ -1189,17 +1351,41 @@ addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; document.bo
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => {
   e.preventDefault(); dragN = 0; document.body.classList.remove('dragging'); document.querySelectorAll('.drop').forEach(d => d.classList.remove('over'));
-  const items = [...(e.dataTransfer?.items || [])].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
-  if (!items.length) return importFiles([...(e.dataTransfer?.files || [])].map(f => ({ file: f, rel: f.name })));
+  const dtItems = [...(e.dataTransfer?.items || [])];
+  if (store.id === 'folder' || (STORES.folder.supported && store.id !== 'local')) {
+    // Carpeta arrastrada: se lee directamente, sin copiar
+    const h = dtItems[0]?.getAsFileSystemHandle ? await dtItems[0].getAsFileSystemHandle() : null;
+    if (h && h.kind === 'directory') { await STORES.folder.setRoot(h); return useSource('folder'); }
+    return toast('Arrastra la carpeta de música (no archivos sueltos)');
+  }
+  if (store.id === 'device') return;
+  const items = dtItems.map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  const asEntry = f => ({ rel: f.name, size: f.size, mtime: f.lastModified, getFile: async () => f });
+  if (!items.length) return scanEntries([...(e.dataTransfer?.files || [])].map(asEntry), { copy: true });
   const out = [];
   const walk = async (en, base) => {
-    if (en.isFile) { try { out.push({ file: await new Promise((r, j) => en.file(r, j)), rel: base + en.name }); } catch {} }
+    if (en.isFile) { try { const f = await new Promise((r, j) => en.file(r, j)); out.push({ rel: base + en.name, size: f.size, mtime: f.lastModified, getFile: async () => f }); } catch {} }
     else if (en.isDirectory) { const rd = en.createReader(); let batch; do { batch = await new Promise((r, j) => rd.readEntries(r, j)); for (const c of batch) await walk(c, base + en.name + '/'); } while (batch.length); }
   };
   $('#busy').classList.add('show'); $('#busyT').textContent = 'Leyendo la carpeta…'; $('#busyS').textContent = '';
   for (const en of items) await walk(en, '');
   $('#busy').classList.remove('show');
-  importFiles(out);
+  scanEntries(out, { copy: true });
+});
+
+let pkPath = '';
+async function openPicker(path) {
+  pkPath = path ?? (S.devicePath || '');
+  let r; try { r = await MF.dirs({ path: pkPath }); } catch { r = { dirs: [] }; }
+  if (!r.exists && pkPath) return openPicker('');
+  $('#pkPath').textContent = '/' + pkPath;
+  $('#pkList').innerHTML = (pkPath ? `<button data-pk=".."><svg class="ic" viewBox="0 0 24 24"><path d="M11 20V7.8l-5.6 5.6L4 12l8-8 8 8-1.4 1.4L13 7.8V20z"/></svg>Subir un nivel</button>` : '')
+    + r.dirs.map(d => `<button data-pk="${esc(d)}">${ic('folder')}${esc(d)}</button>`).join('') + (r.dirs.length ? '' : '<div class="muted" style="padding:12px">No hay subcarpetas</div>');
+  $('#picker').classList.add('open');
+}
+$('#pkList').addEventListener('click', e => {
+  const b = e.target.closest('[data-pk]'); if (!b) return; e.stopPropagation();
+  const d = b.dataset.pk; openPicker(d === '..' ? pkPath.split('/').slice(0, -1).join('/') : (pkPath ? pkPath + '/' : '') + d);
 });
 
 let toastT;
@@ -1211,6 +1397,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 (async () => {
   try { await DB.open(); } catch (e) { $('#view').innerHTML = '<div class="empty">Este navegador no permite guardar datos (¿modo incógnito?).</div>'; return; }
   await loadState();
+  if (!STORES[S.source]?.supported) S.source = defaultSource();
+  store = STORES[S.source];
   audio.volume = S.volume ?? 1;
   await loadLibrary();
   // Recupera la cola donde la dejaste (sin reproducir)
@@ -1222,6 +1410,12 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
     audio.addEventListener('loadedmetadata', () => { if (s.t && audio.currentTime < 1) audio.currentTime = s.t; }, { once: true });
   }
   renderPlayer(); route();
+  syncSource({ quiet: true });
+  // Al volver de los ajustes de Android (permiso de archivos) o a la pestaña, se vuelve a mirar la carpeta
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || importing) return;
+    if (waitingGrant) { waitingGrant = false; renderBanner(); fillSourcePanel(); if ((await store.status()) === 'ok' && S.devicePath) syncSource(); else if ((await store.status()) === 'none') openPicker(''); }
+  });
 })();
 </script>
 </body>

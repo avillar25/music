@@ -22,10 +22,14 @@ Música/
 
 Formatos: mp3, m4a/aac, flac, ogg/opus y wav.
 
-## Dónde se guarda la música
+## De dónde lee la música
 
-La música **no** va en este repositorio. De momento se guarda en el navegador de cada dispositivo (para probar).
-Está preparada para conectar un almacén en la nube (Cloudflare R2, OneDrive o Google Drive) y que la web y el móvil lean la misma música al momento.
+La música **no** se sube a ningún sitio ni va en este repositorio: Sonora la lee directamente de una carpeta tuya.
+
+- **PC (Chrome o Edge):** eliges la carpeta una vez. Si el navegador vuelve a pedir permiso, basta un clic.
+- **Móvil (app de Android):** eliges una carpeta del móvil. Pide el permiso «Acceso a todos los archivos» para ver también carátulas y listas `.m3u`; solo lee, nunca escribe ni borra.
+- Cada vez que abres la app mira si has añadido o quitado canciones y solo lee lo nuevo.
+- Otros navegadores (Firefox, Safari) no pueden leer carpetas: ahí la música se copia dentro del navegador.
 
 ## Estructura
 
@@ -33,7 +37,7 @@ Está preparada para conectar un almacén en la nube (Cloudflare R2, OneDrive o 
 - `src/jsmediatags.min.js`: lector de etiquetas de audio.
 - `scripts/build-web.py`: genera `www/` a partir de `src/`.
 - `scripts/make-icon.py`: genera el icono y la pantalla de inicio.
-- `android/`: proyecto Android generado con Capacitor.
+- `android/`: proyecto Android generado con Capacitor (`MusicFolderPlugin.java` lee la carpeta del móvil).
 - `.github/workflows/`: publica la web y compila el APK en cada cambio.
 
 ## Licencia
