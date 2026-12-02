@@ -1,5 +1,10 @@
 # Cambios
 
+## v1.7.0
+- Álbumes agrupados por carpeta, como Jellyfin: todo lo que está en Albumes/Artista/Álbum (con o sin CD1, CD2…) es un solo álbum aunque las etiquetas de sus canciones no coincidan. Arregla álbumes duplicados por colaboraciones sin «Artista del álbum» o nombres de álbum distintos.
+- Cada álbum muestra en qué carpeta de tu equipo está (y avisa si está en varias).
+- Biblioteca: lista de posibles duplicados con sus carpetas.
+
 ## v1.6.0
 - Carátulas de internet: en Biblioteca, «Buscar carátulas que faltan» las busca en Deezer y, si no están, en Apple Music. En el PC se pueden guardar también como cover.jpg en la carpeta de cada álbum (para Jellyfin y el móvil).
 - Fotos de artistas: «Buscar fotos de artistas» las trae de Deezer.
