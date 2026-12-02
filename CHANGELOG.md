@@ -1,5 +1,10 @@
 # Cambios
 
+## v1.3.0
+- Editar información: desde el ⋯ de cualquier canción puedes cambiar título, artistas, álbum, nº de pista, año… y desde el lápiz de un álbum, el nombre, artista, año y género de todo el álbum. Se guarda en la app (el archivo no se toca) y se puede restaurar el original.
+- Botón para cerrar el reproductor (para la música y vacía la cola).
+- Álbumes, Playlists y Artistas muestran cuántos hay.
+
 ## v1.2.0
 - Botón «♥ Solo Me gusta» en álbumes, playlists y perfiles de artista: muestra y reproduce (también en aleatorio) solo las canciones que tienes en Me gusta.
 
