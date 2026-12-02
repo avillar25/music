@@ -1,5 +1,5 @@
 name: Publicar web (GitHub Pages)
-# Publica la app como web en https://avillar25.github.io/sonora
+# Publica la app como web en https://avillar25.github.io/music
 
 on:
   push:
