@@ -1,5 +1,12 @@
 # Cambios
 
+## v1.1.0
+- Playlists propias: crea las tuyas y añade cualquier canción a una o varias desde su botón ⋯ → «Añadir a playlist». Puedes quitar canciones, cambiar el nombre o eliminarlas.
+- Artistas: los que vienen juntos («Aitana, Myke Towers», «A & B», «A x B») se separan, cada uno con su perfil. Si tienes una carpeta de artista con ese nombre (p. ej. «Simon & Garfunkel»), se respeta.
+- Álbumes ordenados alfabéticamente por defecto.
+- Móvil: lee la carátula entera aunque sea muy grande (antes se cortaba en las de más de 2 MB). Las canciones que se quedaron sin carátula se vuelven a leer una vez.
+- Biblioteca: lista de los álbumes que siguen sin carátula.
+
 ## v1.0.0
 - Primera versión de Music: Álbumes y Playlists separados, detectados solos a partir de las carpetas Albumes y Playlists.
 - Perfil de cada artista: populares, álbumes, todas sus canciones, en qué álbumes aparece y en qué playlists está.
