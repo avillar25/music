@@ -1668,7 +1668,10 @@ $('#pkList').addEventListener('click', e => {
 /* ---------- Playlists propias ---------- */
 async function refreshLib() { await loadLibrary(); route.keepScroll = true; route(); renderQueue(); }
 function closeSheet() { $('#sheet').classList.remove('open'); }
-$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+/* Solo se cierra al pulsar el fondo de verdad: si empiezas a seleccionar texto dentro y sueltas fuera, no se cierra */
+let sheetDownOnBg = false;
+$('#sheet').addEventListener('pointerdown', e => { sheetDownOnBg = e.target.id === 'sheet'; });
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && sheetDownOnBg) closeSheet(); sheetDownOnBg = false; });
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 function openAddToPl(trackId) {
   const t = L.tracks.get(trackId);

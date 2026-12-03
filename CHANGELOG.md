@@ -1,5 +1,8 @@
 # Cambios
 
+## v1.8.2
+- Arreglado: las ventanas de editar información, elegir carátula o crear playlist se cerraban al seleccionar texto con el ratón y soltar fuera de la ventana.
+
 ## v1.8.1
 - Biblioteca: lista de artistas sin foto; al pulsar uno vas a su página para ponerle la foto.
 
