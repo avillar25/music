@@ -83,6 +83,14 @@ h2 a:hover{color:var(--text);text-decoration:underline}
 .art.ph svg{width:40%;height:40%;fill:#ffffff88}
 .mosaic{display:grid;grid-template-columns:1fr 1fr}
 .mosaic>span{background:#25252b center/cover no-repeat}
+.az{position:fixed;right:22px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;z-index:6;background:#131316cc;backdrop-filter:blur(6px);border-radius:999px;padding:6px 2px;max-height:calc(100dvh - var(--player) - var(--tabs) - 60px)}
+.az button{font-size:11px;font-weight:800;line-height:1;width:22px;height:clamp(10px,2.6dvh,20px);display:grid;place-items:center;color:var(--text);border-radius:6px}
+.az button:hover:not([disabled]){background:var(--acc);color:#111}
+.az button[disabled]{color:#4a4a52;cursor:default}
+body.q-open .az{right:350px}
+.card.flash{background:#ff6a3d33}
+#view:has(.az){padding-right:56px}
+@media (max-width:860px){.az{right:2px;padding:4px 0;background:#131316e6}.az button{width:18px;font-size:10px;height:clamp(9px,2.3dvh,16px)}#view:has(.az){padding-right:24px}}
 .paths{display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:12.5px;color:var(--mute)}
 .paths span{display:flex;align-items:center;gap:6px;word-break:break-all;user-select:text}
 .paths .ic{width:14px;height:14px;flex:none;color:var(--acc2)}
@@ -1284,13 +1292,27 @@ function uploadPanel() {
     <button class="btn" data-act="pickDir">${ic('folder')}Subir carpeta</button> <button class="btn ghost" data-act="pickFiles">Elegir archivos</button></div>`;
 }
 
+/* Índice A-Z a la derecha: salta a la primera tarjeta de cada letra */
+const letterOf = s => { const c = norm(s).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; };
+function azIndex(items, getTitle, base) {
+  const have = new Set(items.map(x => letterOf(getTitle(x))));
+  const letters = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  setTimeout(() => { const l = new URLSearchParams(location.hash.split('?')[1] || '').get('l'); if (l) jumpLetter(l, true); }, 30);
+  return `<nav class="az" aria-label="Índice alfabético">${letters.map(L => `<button data-az="${L}" ${have.has(L) ? '' : 'disabled'}>${L}</button>`).join('')}</nav>`;
+}
+function jumpLetter(l, instant) {
+  const el = document.querySelector(`#view [data-letter="${CSS.escape(l)}"]`); if (!el) return;
+  const main = $('#main'); const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 12;
+  main.scrollTo({ top, behavior: instant ? 'auto' : 'smooth' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900);
+}
 V.albumes = (q) => {
   const sort = q.get('orden') || 'titulo';
   let arr = [...L.albums.values()];
   const by = { artista: (a, b) => a.artists[0].localeCompare(b.artists[0], 'es') || (a.year || '').localeCompare(b.year || ''), titulo: (a, b) => a.title.localeCompare(b.title, 'es'), anio: (a, b) => (b.year || '').localeCompare(a.year || ''), recientes: (a, b) => b.added - a.added };
   arr.sort(by[sort] || by.titulo);
   return `<h1 class="big">Álbumes</h1><div class="meta" style="margin:-4px 0 14px">${plural(arr.length, 'álbum', 'álbumes')}</div><div class="chips">${[['titulo', 'A-Z'], ['artista', 'Artista'], ['anio', 'Año'], ['recientes', 'Añadidos']].map(([k, l]) => `<a class="chip ${k === sort ? 'on' : ''}" href="#/albumes?orden=${k}">${l}</a>`).join('')}</div>
-    ${arr.length ? `<div class="grid">${arr.map(a => albumCard(a)).join('')}</div>` : '<div class="empty">Aún no hay álbumes. Sube tu carpeta <b>Albumes</b> desde Biblioteca.</div>'}`;
+    ${arr.length ? `<div class="grid">${(() => { const seen = new Set(); return arr.map(a => { const l = letterOf(a.title); const first = sort === 'titulo' && !seen.has(l) && seen.add(l); return first ? albumCard(a).replace('<div class="card"', `<div class="card" data-letter="${l}"`) : albumCard(a); }).join(''); })()}</div>${azIndex(arr, a => a.title, '#/albumes')}` : '<div class="empty">Aún no hay álbumes. Sube tu carpeta <b>Albumes</b> desde Biblioteca.</div>'}`;
 };
 V.playlists = () => {
   const all = [...L.playlists.values()].sort((a, b) => a.title.localeCompare(b.title, 'es'));
@@ -1306,7 +1328,7 @@ V.playlists = () => {
 };
 V.artistas = () => {
   const arr = [...L.artists.values()].filter(a => a.albums.size || a.tracks.size).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  return `<h1 class="big">Artistas</h1><div class="meta" style="margin:-4px 0 14px">${plural(arr.length, 'artista', 'artistas')}</div>${arr.length ? `<div class="grid">${arr.map(artistCard).join('')}</div>` : '<div class="empty">Aún no hay artistas.</div>'}`;
+  return `<h1 class="big">Artistas</h1><div class="meta" style="margin:-4px 0 14px">${plural(arr.length, 'artista', 'artistas')}</div>${arr.length ? `<div class="grid">${(() => { const seen = new Set(); return arr.map(a => { const l = letterOf(a.name); const first = !seen.has(l) && seen.add(l); return first ? artistCard(a).replace('<div class="card round"', `<div class="card round" data-letter="${l}"`) : artistCard(a); }).join(''); })()}</div>${azIndex(arr, a => a.name, '#/artistas')}` : '<div class="empty">Aún no hay artistas.</div>'}`;
 };
 V.album = (q, id) => {
   const a = L.albums.get(id); if (!a) return notFound();
@@ -1484,13 +1506,17 @@ function bindView() {
    Eventos
    ========================================================= */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-like],[data-menu],[data-plmenu],[data-editalbum],[data-imgpick],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
+  const el = e.target.closest('[data-act],[data-like],[data-menu],[data-plmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
   if (el.dataset.plmenu) return openPlMenu(el.dataset.plmenu, el);
+  if (el.dataset.az) {
+    if (location.hash.startsWith('#/albumes') && /orden=(?!titulo)/.test(location.hash)) { location.hash = '#/albumes?orden=titulo&l=' + enc(el.dataset.az); return; }
+    return jumpLetter(el.dataset.az);
+  }
   if (el.dataset.imgpick) { const [k, ...r] = el.dataset.imgpick.split(':'); return openImagePicker(k, r.join(':')); }
   if (el.dataset.editalbum) return openEdit(L.albums.get(el.dataset.editalbum)?.tracks || [], true);
   if (el.dataset.playctx) { e.preventDefault(); return playCtx(el.dataset.playctx); }
@@ -1581,6 +1607,7 @@ $('#vol').addEventListener('input', e => { audio.muted = false; audio.volume = e
 
 /* Teclado */
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#sheet').classList.contains('open')) { closeSheet(); return; }
   if (e.target.matches('input,textarea')) return;
   if (e.code === 'Space') { e.preventDefault(); toggle(); }
   else if (e.code === 'ArrowRight' && e.shiftKey) next();
@@ -1908,16 +1935,37 @@ async function storeWebImage(prefix, id, url) {
   try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(); const key = prefix + id; await DB.put('covers', key, b); coverURL.delete(key); colorCache.delete(key); return { key, blob: b }; }
   catch { return { key: 'url:' + url, blob: null }; }
 }
-async function writeAlbumCoverFile(a, blob, overwrite) {
-  if (!blob || store.id !== 'folder' || !S.writeCoverFile) return false;
-  const t = L.tracks.get(a.tracks[0]); if (!t?.src) return false;
+/* Ruta real (desde la carpeta elegida) de una carpeta clasificada, p. ej. "Albumes/Artista/Álbum" */
+function realDir(t, classifiedDir) { const prefix = t.src && t.src.endsWith(t.path) ? t.src.slice(0, t.src.length - t.path.length) : ''; return prefix + classifiedDir; }
+async function writeImageFile(dirRel, name, blob, overwrite) {
+  if (!blob || store.id !== 'folder') return false;
   try {
     const root = STORES.folder.root;
     if ((await root.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
-    let d = root; for (const x of dirOf(t.src).split('/').filter(Boolean)) d = await d.getDirectoryHandle(x);
-    if (!overwrite) { try { await d.getFileHandle('cover.jpg'); return false; } catch {} }
-    const w = await (await d.getFileHandle('cover.jpg', { create: true })).createWritable(); await w.write(blob); await w.close(); return true;
-  } catch (e) { console.warn('No se pudo guardar cover.jpg', e); return false; }
+    let d = root; for (const x of dirRel.split('/').filter(Boolean)) d = await d.getDirectoryHandle(x);
+    if (!overwrite) { try { await d.getFileHandle(name); return false; } catch {} }
+    const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); return true;
+  } catch (e) { console.warn('No se pudo guardar', name, e); return false; }
+}
+async function writeAlbumCoverFile(a, blob, overwrite) {
+  if (!S.writeCoverFile) return false;
+  const t = L.tracks.get(a.tracks[0]); if (!t?.src) return false;
+  return writeImageFile(realDir(t, t.albumDir || t.dir), 'cover.jpg', blob, overwrite);
+}
+/* Carpeta del artista (Albumes/Artista) si existe */
+function artistDir(ar) {
+  for (const id of ar.albums) { const a = L.albums.get(id); const t = a && L.tracks.get(a.tracks[0]); const seg = (t?.albumDir || '').split('/');
+    if (t && seg.length >= 3 && norm(seg[1]) === ar.id) return realDir(t, seg.slice(0, 2).join('/')); }
+  return null;
+}
+/* Imagen elegida por ti: se pasa a JPG (máx. 1400 px) */
+async function toJpeg(file) {
+  try {
+    const bmp = await createImageBitmap(file); const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise(r => cv.toBlob(b => r(b || file), 'image/jpeg', 0.92));
+  } catch { return file; }
 }
 async function setAlbumWebCover(a, url, manual) {
   const { key, blob } = await storeWebImage('web:', a.id, url);
@@ -1980,7 +2028,19 @@ function openImagePicker(kind, id) {
   $('#shT').textContent = isAlbum ? 'Elegir carátula' : 'Elegir foto del artista';
   $('#shS').textContent = 'Resultados de ' + (isAlbum ? 'Deezer y Apple Music' : 'Deezer');
   $('#shList').innerHTML = `<div style="display:flex;gap:8px;padding:4px 10px 10px"><input class="name" id="imgQ" value="${esc(q0)}" style="margin:0"><button class="btn" data-sh="search">Buscar</button></div><div class="cands" id="cands"><div class="muted" style="padding:10px">Buscando…</div></div>`;
-  $('#shFoot').innerHTML = `${hasWeb ? `<button class="btn danger" data-sh="remove" style="margin-right:auto">Quitar la de internet</button>` : ''}<button class="btn ghost" data-sh="cancel">Cerrar</button>`;
+  const writes = store.id === 'folder' && (isAlbum || artistDir(obj));
+  $('#shFoot').innerHTML = `${hasWeb ? `<button class="btn danger" data-sh="remove">Quitar la elegida</button>` : ''}<span style="flex:1"></span><button class="btn ghost" data-sh="upload" title="${writes ? 'Se guarda también como ' + (isAlbum ? 'cover.jpg' : 'folder.jpg') + ' en su carpeta' : 'Se guarda en la app'}">${ic('upload')}Subir imagen…</button><button class="btn ghost" data-sh="cancel">Cerrar</button>
+    <input type="file" id="imgUp" accept="image/*" hidden>`;
+  $('#imgUp').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const blob = await toJpeg(f); const key = (isAlbum ? 'web:' : 'art:') + id;
+    await DB.put('covers', key, blob); coverURL.delete(key); colorCache.delete(key);
+    let wrote = false;
+    if (isAlbum) { S.webCovers = { ...S.webCovers, [id]: { key, manual: true } }; delete S.webMiss[id]; save('webCovers'); save('webMiss'); if (store.id === 'folder') { const t = L.tracks.get(obj.tracks[0]); wrote = await writeImageFile(realDir(t, t.albumDir || t.dir), 'cover.jpg', blob, true); } }
+    else { S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); const d = artistDir(obj); if (d) wrote = await writeImageFile(d, 'folder.jpg', blob, true); }
+    closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
+    toast(wrote ? `Imagen guardada (también como ${isAlbum ? 'cover.jpg' : 'folder.jpg'} en su carpeta)` : 'Imagen guardada');
+  };
   let results = [];
   const run = async () => {
     $('#cands').innerHTML = '<div class="muted" style="padding:10px">Buscando…</div>';
@@ -2000,6 +2060,11 @@ function openImagePicker(kind, id) {
   $('#shFoot').onclick = async e => {
     const b = e.target.closest('[data-sh]'); if (!b) return; e.stopPropagation();
     if (b.dataset.sh === 'cancel') return closeSheet();
+    if (b.dataset.sh === 'upload') {
+      // en el PC, pedir antes permiso de escritura (necesita el clic) para guardar el archivo en la carpeta
+      if (writes) { try { if ((await STORES.folder.root.queryPermission({ mode: 'readwrite' })) !== 'granted') await STORES.folder.root.requestPermission({ mode: 'readwrite' }); } catch {} }
+      return $('#imgUp').click();
+    }
     if (b.dataset.sh === 'remove') {
       if (isAlbum) { const w = { ...S.webCovers }; delete w[id]; S.webCovers = w; save('webCovers'); }
       else { const w = { ...S.artistWeb }; delete w[id]; S.artistWeb = w; save('artistWeb'); }

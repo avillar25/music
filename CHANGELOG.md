@@ -1,5 +1,10 @@
 # Cambios
 
+## v1.8.0
+- Índice A-Z a la derecha en Álbumes y Artistas: pulsa una letra para saltar a los que empiezan por ella.
+- «Subir imagen…» en Elegir carátula / Elegir foto: usa una imagen tuya. En el PC se guarda también como cover.jpg en la carpeta del álbum o folder.jpg en la del artista (la ven Jellyfin y el móvil).
+- La tecla Esc cierra las ventanas aunque estés escribiendo en ellas.
+
 ## v1.7.0
 - Álbumes agrupados por carpeta, como Jellyfin: todo lo que está en Albumes/Artista/Álbum (con o sin CD1, CD2…) es un solo álbum aunque las etiquetas de sus canciones no coincidan. Arregla álbumes duplicados por colaboraciones sin «Artista del álbum» o nombres de álbum distintos.
 - Cada álbum muestra en qué carpeta de tu equipo está (y avisa si está en varias).
