@@ -1,5 +1,11 @@
 # Cambios
 
+## v1.9.0
+- Estadísticas tipo Wrapped (menú Estadísticas, tarjeta en Inicio y en Buscar): minutos escuchados, reproducciones, tu artista nº 1, top de artistas, canciones, álbumes y géneros, días escuchando y tu hora favorita. Este mes, mes pasado, este año o siempre. Cuenta una canción al escucharla 30 s o la mitad (empieza a contar desde esta versión).
+- Radio: botón «Radio» en cada artista (mezcla con artistas parecidos de tu biblioteca, según Deezer, colaboraciones y género) y «Radios por género» en Buscar.
+- Carpetas para tus playlists: crea carpetas (también dentro de otras), mueve playlists y carpetas, crea playlists directamente dentro.
+- Página de artista: fans en Deezer, «Lo más popular en Deezer» marcando cuáles tienes, y biografía de Wikipedia.
+
 ## v1.8.2
 - Arreglado: las ventanas de editar información, elegir carátula o crear playlist se cerraban al seleccionar texto con el ratón y soltar fuera de la ventana.
 
