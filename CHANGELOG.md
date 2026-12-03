@@ -1,5 +1,8 @@
 # Cambios
 
+## v1.8.1
+- Biblioteca: lista de artistas sin foto; al pulsar uno vas a su página para ponerle la foto.
+
 ## v1.8.0
 - Índice A-Z a la derecha en Álbumes y Artistas: pulsa una letra para saltar a los que empiezan por ella.
 - «Subir imagen…» en Elegir carátula / Elegir foto: usa una imagen tuya. En el PC se guarda también como cover.jpg en la carpeta del álbum o folder.jpg en la del artista (la ven Jellyfin y el móvil).

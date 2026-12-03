@@ -1437,7 +1437,8 @@ V.biblioteca = () => {
       ${guessed ? `<p class="muted">${plural(guessed, 'canción no estaba', 'canciones no estaban')} dentro de Albumes ni Playlists; las he puesto en Álbumes.</p>` : ''}</div>
     ${store.id === 'local' ? '<div class="panel"><p class="muted" id="estimate" style="margin:0"></p></div>' : ''}
     ${(() => { const nc = [...L.albums.values()].filter(a => !a.cover).sort((a, b) => a.title.localeCompare(b.title, 'es'));
-      const na = [...L.artists.values()].filter(a => !S.artistPics[a.id] && !S.artistWeb[a.id] && a.name !== 'Artista desconocido').length;
+      const naList = [...L.artists.values()].filter(a => !S.artistPics[a.id] && !S.artistWeb[a.id] && a.name !== 'Artista desconocido').sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const na = naList.length;
       const nw = Object.keys(S.webCovers).length;
       if (!L.albums.size) return '';
       return `<div class="panel"><h3>Carátulas y fotos de internet</h3>
@@ -1445,7 +1446,8 @@ V.biblioteca = () => {
         <div class="src-btns"><button class="btn" data-act="webCovers" ${nc.length ? '' : 'disabled style="opacity:.5"'}>Buscar carátulas que faltan (${nc.length})</button><button class="btn ghost" data-act="webArtists" ${na ? '' : 'disabled style="opacity:.5"'}>Buscar fotos de artistas (${na})</button></div>
         ${store.id === 'folder' ? `<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px"><input type="checkbox" data-act="toggleCoverFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también la carátula como cover.jpg en la carpeta de cada álbum (para que la vean Jellyfin y el móvil)</label>` : ''}
         ${nw ? `<p class="muted" style="font-size:13px;margin:12px 0 0">${plural(nw, 'álbum usa', 'álbumes usan')} carátula de internet.</p>` : ''}
-        ${nc.length ? `<h4 style="margin:16px 0 8px">${plural(nc.length, 'álbum sin carátula', 'álbumes sin carátula')}</h4><div class="chips">${nc.slice(0, 60).map(a => `<a class="chip" href="#/album/${enc(a.id)}">${esc(a.title)} · ${esc(a.artists[0])}${S.webMiss[a.id] ? ' ·  no encontrada' : ''}</a>`).join('')}</div>` : ''}</div>`; })()}
+        ${nc.length ? `<h4 style="margin:16px 0 8px">${plural(nc.length, 'álbum sin carátula', 'álbumes sin carátula')}</h4><div class="chips">${nc.slice(0, 60).map(a => `<a class="chip" href="#/album/${enc(a.id)}">${esc(a.title)} · ${esc(a.artists[0])}${S.webMiss[a.id] ? ' ·  no encontrada' : ''}</a>`).join('')}</div>` : ''}
+        ${na ? `<h4 style="margin:16px 0 8px">${plural(na, 'artista sin foto', 'artistas sin foto')}</h4><div class="chips">${naList.map(a => `<a class="chip" href="#/artista/${enc(a.id)}">${esc(a.name)}</a>`).join('')}</div>` : ''}</div>`; })()}
     ${(() => {
       const g = new Map(); for (const a of L.albums.values()) { const k = cleanTitle(a.title) || norm(a.title); (g.get(k) || g.set(k, []).get(k)).push(a); }
       const dup = [...g.values()].filter(x => x.length > 1 || x[0].dirs.size > 1).sort((x, y) => x[0].title.localeCompare(y[0].title, 'es'));
