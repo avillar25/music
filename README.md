@@ -27,10 +27,10 @@ Formatos: mp3, m4a/aac, flac, ogg/opus y wav.
 La música **no** se sube a ningún sitio ni va en este repositorio: Music la lee directamente de una carpeta tuya.
 
 - **PC (Chrome o Edge):** eliges la carpeta una vez. Si el navegador vuelve a pedir permiso, basta un clic.
-- **Móvil (app de Android):** eliges una carpeta del móvil. Pide el permiso «Acceso a todos los archivos» para ver también carátulas y listas `.m3u`; solo lee, nunca escribe ni borra.
+- **Móvil (app de Android):** lee la música del Synology (ver abajo). Lo que quieras tener sin conexión se descarga desde la app; no necesita permisos de acceso a tus archivos.
 - Cada vez que abres la app mira si has añadido o quitado canciones y solo lee lo nuevo.
 - Otros navegadores (Firefox, Safari) no pueden leer carpetas: ahí la música se copia dentro del navegador.
-- **Synology (móvil):** la app lee la carpeta por WebDAV con un usuario del NAS, sin pasar por Jellyfin. En el PC basta con elegir la unidad de red.
+- **Synology:** en el móvil, la app lee la carpeta por WebDAV con un usuario del NAS, sin pasar por Jellyfin. En el PC basta con elegir la unidad de red.
 
 ## Sincronizar PC y móvil
 

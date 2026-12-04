@@ -810,7 +810,7 @@ function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() =>
    Todos devuelven la misma lista: { rel, size, mtime, getFile() } con rel relativo a la carpeta elegida.
    ========================================================= */
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
-const MF = NATIVE ? window.Capacitor.Plugins?.MusicFolder : null;
+const MF = null; // v2.7.0: sin «Carpeta del móvil» (el permiso de acceso a todos los archivos hacía saltar Play Protect)
 const NAS = NATIVE ? window.Capacitor.Plugins?.Nas : null;
 const UPD = NATIVE ? window.Capacitor.Plugins?.Updater : null;
 /* Lee solo la parte del archivo donde están las etiquetas y la carátula (calcula su tamaño real) */
@@ -927,7 +927,7 @@ const STORES = {
     async clear() { await DB.clear('files'); },
   },
 };
-const defaultSource = () => STORES.device.supported ? 'device' : STORES.folder.supported ? 'folder' : 'local';
+const defaultSource = () => STORES.nas.supported ? 'nas' : STORES.device.supported ? 'device' : STORES.folder.supported ? 'folder' : 'local';
 let store = STORES.local;
 let waitingGrant = false;
 
@@ -1759,7 +1759,7 @@ async function fillSourcePanel() {
   const st = await store.status().catch(() => 'none');
   const howTo = `<p class="muted" style="margin:0 0 4px">Elige la carpeta que contiene <b style="color:var(--text)">Albumes</b> y <b style="color:var(--text)">Playlists</b>. La leo directamente desde ahí, sin copiar ni subir nada; cada vez que abras la app miro si has añadido o quitado canciones.</p>`;
   let html = '';
-  const nasTabs = STORES.nas.supported ? `<div class="chips" style="margin:0 0 12px"><button class="chip radiochip ${store.id === 'device' ? 'on' : ''}" data-act="srcDevice">${ic('folder')} Carpeta del móvil</button><button class="chip ${store.id === 'nas' ? 'on' : ''}" data-act="srcNas">Synology (WebDAV)</button></div>` : '';
+  const nasTabs = STORES.nas.supported && STORES.device.supported ? `<div class="chips" style="margin:0 0 12px"><button class="chip radiochip ${store.id === 'device' ? 'on' : ''}" data-act="srcDevice">${ic('folder')} Carpeta del móvil</button><button class="chip ${store.id === 'nas' ? 'on' : ''}" data-act="srcNas">Synology (WebDAV)</button></div>` : '';
   if (store.id === 'nas' || (STORES.nas.supported && showNasForm)) {
     const n = S.nas || {};
     let ci = ''; try { const c = await NAS.cacheInfo(); ci = `${fmtBytes(c.bytes)} de ${fmtBytes(c.limit)} · ${c.count} canciones`; } catch {}
@@ -1774,7 +1774,7 @@ async function fillSourcePanel() {
       <div class="src-btns" style="margin-top:12px"><button class="btn" data-act="nasConnect">${store.id === 'nas' ? 'Guardar y volver a leer' : 'Conectar y leer'}</button>${store.id === 'nas' ? '<button class="btn ghost" data-act="rescan">Buscar cambios</button><button class="btn ghost" data-act="reread">Releer todos los metadatos</button>' : ''}</div>
       ${store.id === 'nas' ? `<p class="muted" style="font-size:13px;margin:12px 0 0">Caché automática (con Wi-Fi): ${ci || '—'} <button class="chip" data-act="nasClear" style="margin-left:6px">Vaciar caché</button></p>
         <p class="muted" style="font-size:13px;margin:8px 0 0">Descargadas para escuchar sin conexión: ${oi || '—'} ${Object.keys(S.offline).length ? '<button class="chip" data-act="dlClearAll" style="margin-left:6px">Quitar todas</button>' : ''}</p>` : ''}
-      <p class="muted" style="font-size:12.5px;margin:10px 0 0">La contraseña se guarda solo en este móvil. Usa un usuario de DSM solo para esto, con permiso de lectura en la carpeta de música.</p>`;
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">La contraseña se guarda solo en este móvil. Usa un usuario de DSM solo para esto, con permiso de lectura y escritura en la carpeta de música (la escritura es para sincronizar con el PC).</p>`;
     return;
   }
   if (store.id === 'device') {

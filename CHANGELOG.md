@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.7.0
+- Móvil: se quita «Carpeta del móvil» y el permiso de acceso a todos los archivos, para que Play Protect no la marque como peligrosa. La música se lee del Synology; las descargas y la caché siguen funcionando igual.
+
 ## v2.6.0
 - Actualizar desde la propia app: al abrirla comprueba si hay versión nueva y sale un aviso con el botón «Actualizar» (también en Ajustes → Actualizaciones).
 - Biblioteca: «Tu carpeta de música» es un desplegable; cerrado muestra de dónde lee y cuántas canciones hay.
