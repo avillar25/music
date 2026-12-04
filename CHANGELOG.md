@@ -1,5 +1,14 @@
 # Cambios
 
+## v1.9.1
+- Arreglado el orden de las pistas en los álbumes:
+  - FLAC: ahora se leen el nº de disco, el artista del álbum y el año (antes se mezclaban los discos).
+  - M4A/AAC: se lee bien el nº de pista.
+  - Subcarpetas CD1, CD2… cuentan como disco 1, 2… si no hay etiqueta de disco.
+  - Sin etiqueta de pista, se usa el número del nombre del archivo (también «Artista - 03 - Título»).
+- Álbumes de varios discos: separador «Disco 1 / Disco 2».
+- Al abrir la app se vuelven a leer una vez los FLAC y M4A para corregirlos.
+
 ## v1.9.0
 - Estadísticas tipo Wrapped (menú Estadísticas, tarjeta en Inicio y en Buscar): minutos escuchados, reproducciones, tu artista nº 1, top de artistas, canciones, álbumes y géneros, días escuchando y tu hora favorita. Este mes, mes pasado, este año o siempre. Cuenta una canción al escucharla 30 s o la mitad (empieza a contar desde esta versión).
 - Radio: botón «Radio» en cada artista (mezcla con artistas parecidos de tu biblioteca, según Deezer, colaboraciones y género) y «Radios por género» en Buscar.
