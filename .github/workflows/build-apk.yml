@@ -61,11 +61,15 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleRelease --no-daemon 2>&1 | tee ../build.log; then
-            # Errores de compilación visibles como anotaciones del run
-            grep -E "error:|e: |FAILURE|What went wrong" -A2 ../build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
-            exit 1
-          fi
+          # Hasta 3 intentos: a veces fallan las descargas de Google/Maven (error de red, no del código)
+          for i in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon 2>&1 | tee ../build.log; then exit 0; fi
+            if ! grep -qE "Could not resolve|Could not GET|Could not HEAD|Read timed out|Connection reset|status code 5|status code 429" ../build.log; then break; fi
+            echo "Fallo de descarga, reintento $i en 60 s…"; sleep 60
+          done
+          # Errores de compilación visibles como anotaciones del run
+          grep -E "error:|e: |FAILURE|What went wrong|Could not|status code" -A3 ../build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+          exit 1
 
       - name: Renombrar APK
         run: cp android/app/build/outputs/apk/release/app-release.apk music.apk && rm -f "$RUNNER_TEMP/firma.jks"
