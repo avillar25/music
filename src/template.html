@@ -58,7 +58,7 @@ h2 a:hover{color:var(--text);text-decoration:underline}
 .meta a{color:var(--text);font-weight:700}
 .meta a:hover{text-decoration:underline}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
-.chip{padding:7px 14px;border-radius:999px;background:var(--panel2);font-size:13px;font-weight:650;color:var(--text)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:var(--panel2);font-size:13px;font-weight:650;color:var(--text)}
 .chip.on{background:var(--text);color:#111}
 .bio{background:var(--panel2);border-radius:12px;padding:16px 20px;max-width:900px}
 .bio p{margin:0;line-height:1.6;color:#d8d8de}
@@ -368,12 +368,12 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   .card{padding:8px}
   .card .fab{display:none}
   .tl-head{display:none}
-  .tr,.tl.noalbum .tr{grid-template-columns:minmax(0,1fr) 34px 30px;padding:0 4px;height:58px}
+  .tr,.tl.noalbum .tr{grid-template-columns:minmax(0,1fr) auto auto;gap:4px;padding:0 0 0 4px;height:58px}
   .tr .n,.tr .c-album,.tr .dur{display:none}
   .tr .like,.tr .more{opacity:1}
   .tr .like:not(.on){display:none}
   .tr.has-num .n{display:block}
-  .tr.has-num,.tl.noalbum .tr.has-num{grid-template-columns:26px minmax(0,1fr) 34px 30px;gap:8px}
+  .tr.has-num,.tl.noalbum .tr.has-num{grid-template-columns:26px minmax(0,1fr) auto auto;gap:6px}
   .top-res{grid-template-columns:1fr}
   #player{left:8px;right:8px;bottom:calc(var(--tabs) + var(--safe-b) + 4px);height:58px;border-radius:9px;background:#2a2a31;grid-template-columns:minmax(0,1fr) auto;padding:0 8px;gap:8px;overflow:hidden;box-shadow:0 6px 20px #0008}
   #player .p-mid .seek,#player .p-right,#player .ctrls .hide-m{display:none}
@@ -813,6 +813,7 @@ const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 const MF = null; // v2.7.0: sin «Carpeta del móvil» (el permiso de acceso a todos los archivos hacía saltar Play Protect)
 const NAS = NATIVE ? window.Capacitor.Plugins?.Nas : null;
 const UPD = NATIVE ? window.Capacitor.Plugins?.Updater : null;
+const MED = NATIVE ? window.Capacitor.Plugins?.MediaNotif : null;
 /* Lee solo la parte del archivo donde están las etiquetas y la carátula (calcula su tamaño real) */
 async function tagBlockVia(get, size) {
   const first = await get(0, 65535);
@@ -1460,6 +1461,7 @@ function toggle() { if (P.cur && !audio.currentSrc) { loadCurrent(true); return;
 /* Cerrar el reproductor: para la música y vacía la cola */
 function closePlayer() {
   commitListen(); LS.id = null;
+  if (MED) { MED.stop().catch(() => {}); sysLastId = null; }
   audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch {}
   if (P.url?.startsWith('blob:')) URL.revokeObjectURL(P.url);
   Object.assign(P, { list: [], base: [], pos: -1, cur: null, url: null, ctx: null });
@@ -1499,6 +1501,40 @@ function mediaSession(t) {
   ms.setActionHandler('play', () => audio.play()); ms.setActionHandler('pause', () => audio.pause());
   ms.setActionHandler('previoustrack', prev); ms.setActionHandler('nexttrack', () => next());
   try { ms.setActionHandler('seekto', e => { audio.currentTime = e.seekTime; }); } catch {}
+}
+
+/* ---- Reproductor del sistema en el móvil: notificaciones, pantalla de bloqueo, auriculares y cápsula de la cámara ---- */
+const sysArtCache = new Map();
+async function sysArt(key) {
+  if (!key) return '';
+  if (sysArtCache.has(key)) return sysArtCache.get(key);
+  let out = '';
+  try {
+    const u = await cover(key); const r = await fetch(u); const bmp = await createImageBitmap(await r.blob());
+    const k = Math.min(1, 512 / Math.max(bmp.width, bmp.height)); const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    out = cv.toDataURL('image/jpeg', 0.85).split(',')[1] || '';
+  } catch {}
+  sysArtCache.set(key, out); if (sysArtCache.size > 30) sysArtCache.delete(sysArtCache.keys().next().value);
+  return out;
+}
+let sysLastId = null;
+async function sysMedia() {
+  if (!MED) return;
+  const t = L.tracks.get(P.cur); if (!t || !audio.getAttribute('src')) return;
+  const o = { playing: !audio.paused, pos: Math.round((audio.currentTime || 0) * 1000), dur: Math.round((audio.duration || t.duration || 0) * 1000) || 0 };
+  if (sysLastId !== t.id) { sysLastId = t.id; Object.assign(o, { title: t.title, artist: t.artists.join(', '), album: t.album || '', art: await sysArt(t.cover) }); if (P.cur !== t.id) return; }
+  MED.update(o).catch(() => {});
+}
+if (MED) {
+  for (const ev of ['play', 'pause', 'seeked', 'loadedmetadata']) audio.addEventListener(ev, sysMedia);
+  MED.addListener('action', e => {
+    if (e.action === 'play') { if (!audio.getAttribute('src')) loadCurrent(true); else audio.play().catch(() => {}); }
+    else if (e.action === 'pause') audio.pause();
+    else if (e.action === 'next') next();
+    else if (e.action === 'prev') prev();
+    else if (e.action === 'seek' && e.pos >= 0) audio.currentTime = e.pos / 1000;
+  });
 }
 
 /* ---- UI del reproductor ---- */

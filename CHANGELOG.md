@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.9.0
+- Móvil: reproductor del sistema con carátula, título y botones en las notificaciones y en la pantalla de bloqueo. Funciona también con los botones de los auriculares y, en móviles que lo admiten (como ColorOS de Oppo), en la cápsula junto a la cámara.
+- Móvil: la música sigue sonando con la pantalla apagada o con la app en segundo plano.
+- Móvil: sin hueco a la derecha en las listas de canciones; el botón ⋯ queda pegado al borde.
+
 ## v2.8.0
 - Portadas de canciones de playlists: busca en Deezer y Apple Music las de las canciones que no tienen carátula propia ni están en un álbum de tu biblioteca. Botón en cada playlist («Buscar portadas») y en Biblioteca.
 - Las canciones del mismo álbum se buscan una sola vez, y las portadas encontradas se sincronizan entre el PC y el móvil.
