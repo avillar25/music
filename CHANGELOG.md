@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.6.0
+- Actualizar desde la propia app: al abrirla comprueba si hay versión nueva y sale un aviso con el botón «Actualizar» (también en Ajustes → Actualizaciones).
+- Biblioteca: «Tu carpeta de música» es un desplegable; cerrado muestra de dónde lee y cuántas canciones hay.
+- Biblioteca: acceso directo a Estadísticas y a Ajustes.
+
 ## v2.5.1
 - Móvil: tocar cualquier parte de la barra del reproductor (también el nombre del artista) lo abre en grande; los botones siguen funcionando igual.
 - Synology: si una canción no suena por streaming, se descarga entera y suena desde el móvil.
