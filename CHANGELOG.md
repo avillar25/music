@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.3.0
+- Móvil: nuevo modo «Synology (WebDAV)» en Biblioteca. Lee la música directamente del NAS (con la VPN si estás fuera), sin copiarla al móvil. Cada canción se descarga al ponerla y la siguiente por adelantado; se guardan en una caché de hasta 3 GB, así lo último escuchado suena sin conexión.
+- En el PC, la carpeta del Synology se puede usar conectándola como unidad de red y eligiéndola en Biblioteca.
+
 ## v2.2.1
 - Los estilos ya no tocan las carátulas: en Terminal y Pixel art se ven con sus colores y resolución originales.
 

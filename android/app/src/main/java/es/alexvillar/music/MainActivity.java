@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MusicFolderPlugin.class);
+        registerPlugin(NasPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

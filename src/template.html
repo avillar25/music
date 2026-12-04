@@ -283,6 +283,11 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .src-cur{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--panel);margin:10px 0 14px}
 .src-cur .ic{color:var(--acc);flex:none}
 .src-cur small{display:block;color:var(--mute)}
+.nasform{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.nasform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:650}
+.nasform label.w{grid-column:1/-1}
+.nasform input{height:42px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:0 12px;font-size:15px;outline:none;width:100%}
+.nasform input:focus{border-color:var(--acc)}
 .src-btns{display:flex;gap:8px;flex-wrap:wrap}
 #picker{position:fixed;inset:0;z-index:50;background:#000a;display:none;align-items:flex-end;justify-content:center}
 #picker.open{display:flex}
@@ -774,7 +779,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon' };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); }
@@ -788,6 +793,29 @@ function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() =>
    ========================================================= */
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 const MF = NATIVE ? window.Capacitor.Plugins?.MusicFolder : null;
+const NAS = NATIVE ? window.Capacitor.Plugins?.Nas : null;
+/* Lee solo la parte del archivo donde están las etiquetas y la carátula (calcula su tamaño real) */
+async function tagBlockVia(get, size) {
+  const first = await get(0, 65535);
+  if (first.size > 65536) return first; // el servidor ha devuelto el archivo entero
+  const h = new Uint8Array(await first.arrayBuffer());
+  const magic = String.fromCharCode(h[0], h[1], h[2], h[3]);
+  let need;
+  if (magic.startsWith('ID3')) need = 10 + ((h[6] & 127) << 21 | (h[7] & 127) << 14 | (h[8] & 127) << 7 | (h[9] & 127)) + 10 + 8192;
+  else if (magic === 'fLaC') {
+    let off = 4;
+    for (let n = 0; n < 128; n++) {
+      const b = off + 4 <= h.length ? h.slice(off, off + 4) : new Uint8Array(await (await get(off, off + 3)).arrayBuffer());
+      if (b.length < 4) break;
+      off += 4 + ((b[1] << 16) | (b[2] << 8) | b[3]);
+      if (b[0] & 128) break;
+    }
+    need = off + 8192;
+  } else if (magic === 'OggS') need = Math.min(size || 12582912, 12582912);
+  else need = size && size <= 41943040 ? size : 4194304; // m4a: la carátula puede ir al final
+  need = Math.min(need, size || need);
+  return need <= h.length ? first : get(0, need - 1);
+}
 const isMusicFile = n => AUDIO_RE.test(n) || IMG_RE.test(n) || PL_RE.test(n);
 const STORES = {
   folder: {
@@ -839,30 +867,34 @@ const STORES = {
     },
     /* Lee solo la parte del archivo donde están las etiquetas y la carátula (calcula su tamaño real) */
     async readTagBlock(rel, size) {
-      const get = async (a, b) => { const r = await fetch(this.url(rel), { headers: { Range: `bytes=${a}-${b}` } }); return r.blob(); };
-      const first = await get(0, 65535);
-      if (first.size > 65536) return first; // el servidor ha devuelto el archivo entero
-      const h = new Uint8Array(await first.arrayBuffer());
-      const magic = String.fromCharCode(h[0], h[1], h[2], h[3]);
-      let need;
-      if (magic.startsWith('ID3')) need = 10 + ((h[6] & 127) << 21 | (h[7] & 127) << 14 | (h[8] & 127) << 7 | (h[9] & 127)) + 10 + 8192;
-      else if (magic === 'fLaC') {
-        let off = 4;
-        for (let n = 0; n < 128; n++) {
-          const b = off + 4 <= h.length ? h.slice(off, off + 4) : new Uint8Array(await (await get(off, off + 3)).arrayBuffer());
-          if (b.length < 4) break;
-          off += 4 + ((b[1] << 16) | (b[2] << 8) | b[3]);
-          if (b[0] & 128) break;
-        }
-        need = off + 8192;
-      } else need = size && size <= 41943040 ? size : 4194304; // m4a/ogg: la carátula puede ir al final
-      need = Math.min(need, size || need);
-      return need <= h.length ? first : get(0, need - 1);
+      return tagBlockVia(async (a, b) => { const r = await fetch(this.url(rel), { headers: { Range: `bytes=${a}-${b}` } }); return r.blob(); }, size);
     },
     async list() {
       const r = await MF.list({ path: S.devicePath });
       return r.files.filter(f => isMusicFile(f.rel)).map(f => ({ ...f, url: this.url(f.rel), getFile: () => AUDIO_RE.test(f.rel) ? this.readTagBlock(f.rel, f.size) : this.read(f.rel, false) }));
     },
+    async clear() {},
+  },
+  /* Synology por WebDAV (solo en la app del móvil; necesita la VPN si estás fuera de casa) */
+  nas: {
+    id: 'nas', label: 'Synology (WebDAV)', supported: !!NAS,
+    cfg() { const n = S.nas || {}; return { base: (n.url || '').trim().replace(/\/+$/, ''), user: n.user || '', pass: n.pass || '', path: n.path || '/' }; },
+    async status() { return S.nas?.url ? 'ok' : 'none'; },
+    name() { return S.nas?.url ? S.nas.url.replace(/^https?:\/\//, '') + (S.nas.path || '') : ''; },
+    async range(rel, a, b) { const r = await NAS.range({ ...this.cfg(), rel, start: a, end: b }); return new Blob([Uint8Array.from(atob(r.data), c => c.charCodeAt(0))]); },
+    async list() {
+      const r = await NAS.list(this.cfg());
+      return r.files.filter(f => isMusicFile(f.rel)).map(f => ({ ...f, noProbe: true,
+        getFile: () => AUDIO_RE.test(f.rel) ? tagBlockVia((a, b) => this.range(f.rel, a, b), f.size) : this.range(f.rel, 0, -1) }));
+    },
+    sizeOf(rel) { for (const t of L.tracks.values()) if (t.src === rel) return t.size || 0; return 0; },
+    async url(rel) {
+      const slow = setTimeout(() => toast('Descargando del NAS…'), 900);
+      try { const r = await NAS.cache({ ...this.cfg(), rel, size: this.sizeOf(rel) }); return window.Capacitor.convertFileSrc('file://' + r.path); }
+      catch (e) { toast(e?.message || 'No se pudo descargar la canción del NAS'); return null; }
+      finally { clearTimeout(slow); }
+    },
+    prefetch(rel) { NAS.cache({ ...this.cfg(), rel, size: this.sizeOf(rel) }).catch(() => {}); },
     async clear() {},
   },
   local: {
@@ -1133,7 +1165,7 @@ async function importTrack(x, coverDone, copy) {
       await DB.put('covers', picKey, new Blob([p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data)], { type: p.format || 'image/jpeg' }));
     }
   }
-  const duration = await probeDuration(x.url || file);
+  const duration = x.noProbe ? 0 : await probeDuration(x.url || file); // Synology: la duración se apunta al reproducirla
   if (copy) await STORES.local.save(c.path, file);
   const tr = {
     id: c.path, path: c.path, src: copy ? c.path : rel, sig: sigOf(x), scanV: SCAN_V, section: c.section, group, title, artist, albumArtist, album: album || '',
@@ -1367,6 +1399,7 @@ async function loadCurrent(autoplay) {
   S.plays[id] = (S.plays[id] || 0) + (autoplay ? 1 : 0); save('plays');
   if (autoplay) { const rc = (P.ctx || 'tr:' + id).replace(/\|mg$/, ''); S.recents = [rc, ...S.recents.filter(x => x !== rc)].slice(0, 24); save('recents'); }
   saveSession(); renderPlayer(); markPlaying(); renderQueue(); mediaSession(t);
+  if (store.prefetch && autoplay) { const nx = L.tracks.get(P.list[P.pos + 1]); if (nx) store.prefetch(nx.src || nx.path); }
 }
 function saveSession() { S.session = { list: P.list, base: P.base, pos: P.pos, ctx: P.ctx, t: audio.currentTime || 0 }; save('session'); }
 async function next(auto) {
@@ -1585,7 +1618,7 @@ function folderCard(f) {
   return `<div class="card" data-go="#/carpeta/${enc(f.id)}">${folderArt(f)}<b>${esc(f.title)}</b><small>Carpeta · ${plural(c.pl, 'playlist', 'playlists')}</small><button class="fab" data-playctx="folder:${esc(f.id)}" title="Reproducir">${ic('play')}</button></div>`;
 }
 /* Carpeta(s) del equipo donde está el álbum */
-function rootLabel() { return store.id === 'folder' ? (STORES.folder.name() || '') : store.id === 'device' ? '/' + (S.devicePath || '') : ''; }
+function rootLabel() { return store.id === 'folder' ? (STORES.folder.name() || '') : store.id === 'device' ? '/' + (S.devicePath || '') : store.id === 'nas' ? 'NAS:' + ((S.nas?.path || '').replace(/\/$/, '')) : ''; }
 function albumPaths(a) {
   const dirs = [...(a.dirs || [])].map(d => { const t = a.tracks.map(id => L.tracks.get(id)).find(t => (t.albumDir || t.dir) === d); return t?.src ? dirOf(t.src).split('/').slice(0, d.split('/').length).join('/') || d : d; });
   const root = rootLabel();
@@ -1674,13 +1707,30 @@ function emptyLibrary() {
     └── Verano.m3u            ← o listas .m3u</div></div>`;
 }
 function sourcePanel() { setTimeout(fillSourcePanel, 0); return '<div id="srcPanel"><div class="muted">Comprobando tu carpeta…</div></div>'; }
+let showNasForm = false;
 async function fillSourcePanel() {
   const el = $('#srcPanel'); if (!el) return;
   const st = await store.status().catch(() => 'none');
   const howTo = `<p class="muted" style="margin:0 0 4px">Elige la carpeta que contiene <b style="color:var(--text)">Albumes</b> y <b style="color:var(--text)">Playlists</b>. La leo directamente desde ahí, sin copiar ni subir nada; cada vez que abras la app miro si has añadido o quitado canciones.</p>`;
   let html = '';
+  const nasTabs = STORES.nas.supported ? `<div class="chips" style="margin:0 0 12px"><button class="chip radiochip ${store.id === 'device' ? 'on' : ''}" data-act="srcDevice">${ic('folder')} Carpeta del móvil</button><button class="chip ${store.id === 'nas' ? 'on' : ''}" data-act="srcNas">Synology (WebDAV)</button></div>` : '';
+  if (store.id === 'nas' || (STORES.nas.supported && showNasForm)) {
+    const n = S.nas || {};
+    let ci = ''; try { const c = await NAS.cacheInfo(); ci = `${fmtBytes(c.bytes)} de ${fmtBytes(c.limit)} · ${c.count} canciones`; } catch {}
+    el.innerHTML = nasTabs + `<p class="muted" style="margin:0 0 10px">Lee la música directamente de tu Synology por WebDAV. Cada canción se descarga al ponerla (y la siguiente por adelantado) y se guarda en una caché, así lo último que has escuchado suena aunque no tengas la VPN.</p>
+      <div class="nasform">
+        <label class="w">Dirección del WebDAV<input id="nasUrl" placeholder="http://192.168.1.50:5005" value="${esc(n.url || '')}" autocapitalize="off" autocorrect="off" inputmode="url"></label>
+        <label>Usuario<input id="nasUser" value="${esc(n.user || '')}" autocapitalize="off" autocorrect="off"></label>
+        <label>Contraseña<input id="nasPass" type="password" value="${esc(n.pass || '')}"></label>
+        <label class="w">Carpeta de la música<input id="nasPath" placeholder="/music/Musica" value="${esc(n.path || '')}" autocapitalize="off" autocorrect="off"></label>
+      </div>
+      <div class="src-btns" style="margin-top:12px"><button class="btn" data-act="nasConnect">${store.id === 'nas' ? 'Guardar y volver a leer' : 'Conectar y leer'}</button>${store.id === 'nas' ? '<button class="btn ghost" data-act="rescan">Buscar cambios</button><button class="btn ghost" data-act="reread">Releer todos los metadatos</button>' : ''}</div>
+      ${store.id === 'nas' ? `<p class="muted" style="font-size:13px;margin:12px 0 0">Caché: ${ci || '—'} <button class="chip" data-act="nasClear" style="margin-left:6px">Vaciar caché</button></p>` : ''}
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">La contraseña se guarda solo en este móvil. Usa un usuario de DSM solo para esto, con permiso de lectura en la carpeta de música.</p>`;
+    return;
+  }
   if (store.id === 'device') {
-    html = howTo + `<div class="src-cur">${ic('folder')}<div><b>${S.devicePath ? esc('/' + S.devicePath) : 'Ninguna carpeta elegida'}</b><small>${st === 'ask' ? 'Falta el permiso de acceso a archivos' : 'Carpeta del móvil'}</small></div></div>
+    html = nasTabs + howTo + `<div class="src-cur">${ic('folder')}<div><b>${S.devicePath ? esc('/' + S.devicePath) : 'Ninguna carpeta elegida'}</b><small>${st === 'ask' ? 'Falta el permiso de acceso a archivos' : 'Carpeta del móvil'}</small></div></div>
       <div class="src-btns">${st === 'ask' ? `<button class="btn" data-act="grant">Dar acceso a los archivos</button>` : `<button class="btn" data-act="pickDevice">${ic('folder')}${S.devicePath ? 'Cambiar carpeta' : 'Elegir carpeta'}</button>${S.devicePath ? '<button class="btn ghost" data-act="rescan">Buscar cambios</button><button class="btn ghost" data-act="reread">Releer todos los metadatos</button>' : ''}`}</div>`;
   } else if (store.id === 'folder') {
     const n = STORES.folder.name();
@@ -2041,6 +2091,17 @@ document.addEventListener('click', async e => {
   }
   else if (act === 'pickDevice') { const st = await store.status(); if (st === 'ask') { await store.grant(); return; } openPicker(); }
   else if (act === 'pkClose') $('#picker').classList.remove('open');
+  else if (act === 'srcNas') { showNasForm = true; fillSourcePanel(); }
+  else if (act === 'srcDevice') { showNasForm = false; if (store.id !== 'device') { await useSource('device'); } else fillSourcePanel(); }
+  else if (act === 'nasConnect') {
+    let url = $('#nasUrl').value.trim(); const path = $('#nasPath').value.trim();
+    if (!url) return $('#nasUrl').focus();
+    if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+    S.nas = { url, user: $('#nasUser').value.trim(), pass: $('#nasPass').value, path: path ? (path.startsWith('/') ? path : '/' + path) : '/' };
+    save('nas'); await DB.put('kv', 'nas', S.nas); showNasForm = false;
+    await useSource('nas');
+  }
+  else if (act === 'nasClear') { try { await NAS.clearCache(); toast('Caché vaciada'); } catch {} fillSourcePanel(); }
   else if (act === 'pkUse') { $('#picker').classList.remove('open'); S.devicePath = pkPath; save('devicePath'); await DB.put('kv', 'devicePath', pkPath); await useSource('device'); }
   else if (act === 'grant') { const ok = await store.grant(); if (ok) await syncSource(); fillSourcePanel(); }
   else if (act === 'rescan') syncSource();
@@ -2401,6 +2462,7 @@ async function entryFor(t) {
   const rel = t.src || t.path;
   if (store.id === 'folder') { const f = await STORES.folder.file(rel); return { rel, size: f.size, mtime: f.lastModified, getFile: async () => f }; }
   if (store.id === 'device') return { rel, size: t.size, mtime: 0, url: STORES.device.url(rel), getFile: () => STORES.device.readTagBlock(rel, t.size) };
+  if (store.id === 'nas') return { rel, size: t.size, mtime: 0, noProbe: true, getFile: () => tagBlockVia((a, b) => STORES.nas.range(rel, a, b), t.size) };
   return null;
 }
 async function rereadTracks(ids, { quiet = false, keepEdits = false } = {}) {
