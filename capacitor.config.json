@@ -2,5 +2,7 @@
   "appId": "es.alexvillar.music",
   "appName": "Music",
   "webDir": "www",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": true
+  }
 }

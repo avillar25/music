@@ -1,5 +1,7 @@
 package es.alexvillar.music;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -7,15 +9,20 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -38,6 +45,9 @@ import org.xmlpull.v1.XmlPullParserFactory;
  * - list: recorre la carpeta y devuelve los archivos (ruta, tamaño, fecha).
  * - range: lee un trozo de un archivo (para las etiquetas y la carátula).
  * - cache: descarga la canción a la caché del móvil (máx. 3 GB, se borran las más antiguas) y devuelve su ruta.
+ *          Con pin=true la guarda en «descargas» (para escuchar sin conexión), que no se borran solas.
+ * - streamUrl: dirección local para escuchar al momento (streaming): un mini servidor en el propio móvil
+ *          pide al NAS los trozos que necesita el reproductor, añadiendo el usuario y la contraseña.
  */
 @CapacitorPlugin(name = "Nas")
 public class NasPlugin extends Plugin {
@@ -181,6 +191,45 @@ public class NasPlugin extends Plugin {
     }
 
     private File cacheDir() { File d = new File(getContext().getCacheDir(), "nas"); d.mkdirs(); return d; }
+    private File offlineDir() { File d = new File(getContext().getFilesDir(), "offline"); d.mkdirs(); return d; }
+
+    private static String extOf(String rel) {
+        String ext = rel.contains(".") ? rel.substring(rel.lastIndexOf('.')).toLowerCase(Locale.ROOT) : "";
+        return ext.length() > 6 ? "" : ext;
+    }
+
+    /** Busca la canción ya guardada: primero en descargas y después en la caché */
+    private File findLocal(Cfg k, String rel, long size) throws Exception {
+        String name = sha1(k.root + rel) + extOf(rel);
+        File o = new File(offlineDir(), name);
+        if (o.exists() && (size <= 0 || o.length() == size)) return o;
+        File c = new File(cacheDir(), name);
+        if (c.exists() && (size <= 0 || c.length() == size)) return c;
+        return null;
+    }
+
+    private boolean onWifi() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            return cm != null && !cm.isActiveNetworkMetered();
+        } catch (Exception e) { return false; }
+    }
+
+    @PluginMethod
+    public void cached(PluginCall call) {
+        final Cfg k = cfg(call);
+        final String rel = call.getString("rel", "");
+        final long size = call.getLong("size", 0L);
+        try {
+            File f = findLocal(k, rel, size);
+            JSObject o = new JSObject();
+            if (f != null) o.put("path", f.getAbsolutePath());
+            o.put("offline", f != null && f.getParentFile().equals(offlineDir()));
+            o.put("wifi", onWifi());
+            if (f != null) f.setLastModified(System.currentTimeMillis());
+            call.resolve(o);
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
 
     private static String sha1(String s) throws Exception {
         byte[] h = MessageDigest.getInstance("SHA-1").digest(s.getBytes(StandardCharsets.UTF_8));
@@ -194,17 +243,28 @@ public class NasPlugin extends Plugin {
         final Cfg k = cfg(call);
         final String rel = call.getString("rel", "");
         final long size = call.getLong("size", 0L);
+        final boolean pin = Boolean.TRUE.equals(call.getBoolean("pin", false));
+        final boolean wifiOnly = Boolean.TRUE.equals(call.getBoolean("wifiOnly", false));
         pool.execute(() -> {
             try {
-                String ext = rel.contains(".") ? rel.substring(rel.lastIndexOf('.')).toLowerCase(Locale.ROOT) : "";
-                if (ext.length() > 6) ext = "";
-                String name = sha1(k.base + k.root + rel) + ext;
+                String name = sha1(k.root + rel) + extOf(rel);
                 Object lock = locks.computeIfAbsent(name, x -> new Object());
                 File f;
                 synchronized (lock) {
-                    f = new File(cacheDir(), name);
+                    File dir = pin ? offlineDir() : cacheDir();
+                    f = new File(dir, name);
+                    File other = new File(pin ? cacheDir() : offlineDir(), name);
+                    if (!pin && other.exists() && (size <= 0 || other.length() == size)) f = other; // ya está en descargas
+                    else if (pin && other.exists() && (size <= 0 || other.length() == size) && !(f.exists() && (size <= 0 || f.length() == size))) {
+                        // estaba en la caché: se mueve a descargas sin volver a bajarla
+                        if (!other.renameTo(f)) {
+                            try (InputStream ci = new java.io.FileInputStream(other); OutputStream co = new FileOutputStream(f)) { byte[] buf = new byte[65536]; int n; while ((n = ci.read(buf)) > 0) co.write(buf, 0, n); }
+                            other.delete();
+                        }
+                    }
                     if (!(f.exists() && (size <= 0 || f.length() == size))) {
-                        File tmp = new File(cacheDir(), name + ".part");
+                        if (wifiOnly && !onWifi()) { JSObject o = new JSObject(); o.put("skipped", true); call.resolve(o); return; }
+                        File tmp = new File(dir, name + ".part");
                         Request req = new Request.Builder().url(k.base + enc(k.root + rel)).header("Authorization", k.auth).build();
                         try (Response r = http.newCall(req).execute()) {
                             if (!r.isSuccessful()) { call.reject("El NAS respondió con el código " + r.code()); return; }
@@ -215,7 +275,7 @@ public class NasPlugin extends Plugin {
                         }
                         if (f.exists()) f.delete();
                         if (!tmp.renameTo(f)) { call.reject("No se pudo guardar en la caché"); return; }
-                        trim();
+                        if (!pin) trim();
                     }
                     f.setLastModified(System.currentTimeMillis());
                 }
@@ -254,6 +314,113 @@ public class NasPlugin extends Plugin {
         o.put("count", count);
         o.put("limit", CACHE_LIMIT);
         call.resolve(o);
+    }
+
+    @PluginMethod
+    public void removeOffline(PluginCall call) {
+        final Cfg k = cfg(call);
+        JSArray rels = call.getArray("rels");
+        int n = 0;
+        try {
+            for (int i = 0; rels != null && i < rels.length(); i++) {
+                File f = new File(offlineDir(), sha1(k.root + rels.getString(i)) + extOf(rels.getString(i)));
+                if (f.exists() && f.delete()) n++;
+            }
+        } catch (Exception e) { call.reject(e.getMessage()); return; }
+        JSObject o = new JSObject(); o.put("removed", n); call.resolve(o);
+    }
+
+    @PluginMethod
+    public void offlineInfo(PluginCall call) {
+        File[] fs = offlineDir().listFiles();
+        long total = 0; int count = 0;
+        if (fs != null) for (File x : fs) { if (!x.getName().endsWith(".part")) { total += x.length(); count++; } }
+        JSObject o = new JSObject(); o.put("bytes", total); o.put("count", count); call.resolve(o);
+    }
+
+    /* ---------- Streaming: mini servidor local ---------- */
+    private ServerSocket server;
+    private String token;
+    private volatile Cfg streamCfg;
+    private final ExecutorService streamPool = Executors.newCachedThreadPool();
+
+    private synchronized int ensureServer() throws Exception {
+        if (server != null && !server.isClosed()) return server.getLocalPort();
+        byte[] t = new byte[16]; new SecureRandom().nextBytes(t);
+        StringBuilder sb = new StringBuilder(); for (byte x : t) sb.append(String.format("%02x", x)); token = sb.toString();
+        server = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        Thread th = new Thread(() -> {
+            while (server != null && !server.isClosed()) {
+                try { Socket s = server.accept(); streamPool.execute(() -> serve(s)); } catch (Exception e) { break; }
+            }
+        }, "music-stream");
+        th.setDaemon(true); th.start();
+        return server.getLocalPort();
+    }
+
+    @PluginMethod
+    public void streamUrl(PluginCall call) {
+        try {
+            streamCfg = cfg(call);
+            String rel = call.getString("rel", "");
+            int port = ensureServer();
+            String id = Base64.encodeToString(rel.getBytes(StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            JSObject o = new JSObject();
+            o.put("url", "http://127.0.0.1:" + port + "/" + token + "/" + id + extOf(rel));
+            call.resolve(o);
+        } catch (Exception e) { call.reject("No se pudo preparar la reproducción: " + e.getMessage()); }
+    }
+
+    private static String mime(String rel) {
+        String e = extOf(rel);
+        switch (e) {
+            case ".mp3": return "audio/mpeg";
+            case ".m4a": case ".m4b": case ".mp4": case ".aac": case ".alac": return "audio/mp4";
+            case ".flac": return "audio/flac";
+            case ".ogg": case ".oga": case ".opus": return "audio/ogg";
+            case ".wav": return "audio/wav";
+            default: return "application/octet-stream";
+        }
+    }
+
+    private static String readLine(InputStream in) throws Exception {
+        StringBuilder sb = new StringBuilder(); int c;
+        while ((c = in.read()) != -1) { if (c == '\n') break; if (c != '\r') sb.append((char) c); }
+        return sb.toString();
+    }
+
+    private void serve(Socket s) {
+        try (Socket sock = s) {
+            InputStream in = new BufferedInputStream(sock.getInputStream());
+            OutputStream out = sock.getOutputStream();
+            String first = readLine(in);
+            String range = null, line;
+            while (!(line = readLine(in)).isEmpty()) { int i = line.indexOf(':'); if (i > 0 && line.substring(0, i).trim().equalsIgnoreCase("range")) range = line.substring(i + 1).trim(); }
+            String[] parts = first.split(" ");
+            Cfg k = streamCfg;
+            if (parts.length < 2 || k == null) { out.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1)); return; }
+            String method = parts[0];
+            String[] seg = parts[1].split("/");
+            if (seg.length < 3 || !seg[1].equals(token)) { out.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1)); return; }
+            String id = seg[2]; int dot = id.indexOf('.'); if (dot > 0) id = id.substring(0, dot);
+            String rel = new String(Base64.decode(id, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING), StandardCharsets.UTF_8);
+            Request.Builder b = new Request.Builder().url(k.base + enc(k.root + rel)).header("Authorization", k.auth);
+            if (range != null) b.header("Range", range);
+            if ("HEAD".equals(method)) b.head();
+            try (Response r = http.newCall(b.build()).execute()) {
+                StringBuilder h = new StringBuilder();
+                h.append("HTTP/1.1 ").append(r.code()).append(r.code() == 206 ? " Partial Content" : r.isSuccessful() ? " OK" : " Error").append("\r\n");
+                h.append("Content-Type: ").append(mime(rel)).append("\r\n");
+                String cl = r.header("Content-Length"); if (cl != null) h.append("Content-Length: ").append(cl).append("\r\n");
+                String cr = r.header("Content-Range"); if (cr != null) h.append("Content-Range: ").append(cr).append("\r\n");
+                h.append("Accept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+                out.write(h.toString().getBytes(StandardCharsets.ISO_8859_1));
+                if (!"HEAD".equals(method) && r.body() != null) {
+                    try (InputStream body = r.body().byteStream()) { byte[] buf = new byte[65536]; int n; while ((n = body.read(buf)) > 0) out.write(buf, 0, n); }
+                }
+                out.flush();
+            }
+        } catch (Exception ignored) { /* el reproductor cerró la conexión (salto, pausa…) */ }
     }
 
     @PluginMethod

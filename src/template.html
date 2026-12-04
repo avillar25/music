@@ -90,6 +90,9 @@ h2 a:hover{color:var(--text);text-decoration:underline}
 .rank .tt{min-width:0}.rank b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rank small{color:var(--mute);font-size:12.5px}
 .rank li.playing b{color:var(--acc)}
 @media (max-width:860px){.stats-cols{grid-template-columns:1fr;gap:0}.stile.big{grid-column:span 2}.top1 .art{width:72px;height:72px}}
+.dlchip{display:inline-flex;align-items:center;gap:6px}.dlchip .ic{width:16px;height:16px}
+.dlchip.on .ic{color:inherit}
+.dlmark{display:inline-flex;vertical-align:-2px;margin-right:6px;color:var(--acc2)}.dlmark .ic{width:14px;height:14px}
 .radiochip{display:inline-flex;align-items:center;gap:6px}.radiochip .ic{width:16px;height:16px;color:var(--acc2)}
 .mgchip{display:inline-flex;align-items:center;gap:6px;margin-left:4px}
 .mgchip .mgi{width:15px;height:15px;color:var(--acc)}
@@ -704,6 +707,8 @@ const I = {
   addq:'<path d="M3 5h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm14-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/>',
   nextup:'<path d="M3 5h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm11 0v6l6-3z"/>',
   note:'<path d="M9 18V6l11-2v12h-.1A3 3 0 1 1 18 13.2V7.3L11 8.6V18h-.1A3 3 0 1 1 9 15.2z"/>',
+  download:'<path d="M11 4h2v8.2l3.6-3.6L18 10l-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z"/>',
+  check:'<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>',
   gear:'<path d="M19.14 12.94a7 7 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.49-.42h-3.84a.5.5 0 0 0-.49.42l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.68 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7 7 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54a.5.5 0 0 0 .49.42h3.84a.5.5 0 0 0 .49-.42l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/>',
   radio:'<path d="M3.2 6.2 16.6 1l.7 1.9L6.6 7H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 .2-.6zM7.5 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6M13 11v2h6v-2zm0 4v2h6v-2z"/>',
   chart:'<path d="M5 9h3v10H5zm5.5-5h3v15h-3zM16 13h3v6h-3z"/>',
@@ -779,7 +784,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); }
@@ -889,12 +894,14 @@ const STORES = {
     },
     sizeOf(rel) { for (const t of L.tracks.values()) if (t.src === rel) return t.size || 0; return 0; },
     async url(rel) {
-      const slow = setTimeout(() => toast('Descargando del NAS…'), 900);
-      try { const r = await NAS.cache({ ...this.cfg(), rel, size: this.sizeOf(rel) }); return window.Capacitor.convertFileSrc('file://' + r.path); }
-      catch (e) { toast(e?.message || 'No se pudo descargar la canción del NAS'); return null; }
-      finally { clearTimeout(slow); }
+      const size = this.sizeOf(rel);
+      try { const h = await NAS.cached({ ...this.cfg(), rel, size }); if (h.path) return window.Capacitor.convertFileSrc('file://' + h.path); } catch {}
+      // No está en el móvil: suena al momento por streaming y, si hay Wi-Fi, se guarda también en la caché
+      NAS.cache({ ...this.cfg(), rel, size, wifiOnly: true }).catch(() => {});
+      try { const r = await NAS.streamUrl({ ...this.cfg(), rel }); return r.url; }
+      catch (e) { toast(e?.message || 'No se pudo conectar con el NAS'); return null; }
     },
-    prefetch(rel) { NAS.cache({ ...this.cfg(), rel, size: this.sizeOf(rel) }).catch(() => {}); },
+    prefetch(rel) { NAS.cache({ ...this.cfg(), rel, size: this.sizeOf(rel), wifiOnly: true }).catch(() => {}); }, // la siguiente, solo con Wi-Fi
     async clear() {},
   },
   local: {
@@ -1582,7 +1589,7 @@ function trackList(ids, { ctx, num = 'index', album = true, cover = true, discs 
     const alb = L.albums.has(t.albumKey) ? `<a href="#/album/${enc(t.albumKey)}">${esc(t.album)}</a>` : esc(t.album);
     return discHead + `<div class="tr ${num === 'track' ? 'has-num' : ''} ${id === P.cur ? 'playing' : ''}" data-list="${key}" data-i="${i}" data-id="${esc(id)}">
       <div class="n"><span>${n}</span>${ic('play', 'ic pi')}</div>
-      <div class="main">${cover ? artHTML(t.cover, t.album || t.title) : ''}<div class="tt"><div class="ttl">${esc(t.title)}${t.section === 'playlist' && ctx && !ctx.startsWith('playlist') ? '' : ''}</div><div class="sub">${artistLinks(t.artists)}</div></div></div>
+      <div class="main">${cover ? artHTML(t.cover, t.album || t.title) : ''}<div class="tt"><div class="ttl">${S.offline[t.src || t.path] && canDownload() ? `<span class="dlmark" title="Descargada">${ic('download')}</span>` : ''}${esc(t.title)}</div><div class="sub">${artistLinks(t.artists)}</div></div></div>
       <div class="c-album">${alb}</div>
       <button class="iconbtn like ${isLiked(id) ? 'on' : ''}" data-like="${esc(id)}" title="Me gusta">${ic(isLiked(id) ? 'heart' : 'heartO')}</button>
       <div class="dur">${fmt(t.duration)}</div>
@@ -1717,7 +1724,8 @@ async function fillSourcePanel() {
   if (store.id === 'nas' || (STORES.nas.supported && showNasForm)) {
     const n = S.nas || {};
     let ci = ''; try { const c = await NAS.cacheInfo(); ci = `${fmtBytes(c.bytes)} de ${fmtBytes(c.limit)} · ${c.count} canciones`; } catch {}
-    el.innerHTML = nasTabs + `<p class="muted" style="margin:0 0 10px">Lee la música directamente de tu Synology por WebDAV. Cada canción se descarga al ponerla (y la siguiente por adelantado) y se guarda en una caché, así lo último que has escuchado suena aunque no tengas la VPN.</p>
+    let oi = ''; try { const o = await NAS.offlineInfo(); oi = `${o.count} canciones · ${fmtBytes(o.bytes)}`; } catch {}
+    el.innerHTML = nasTabs + `<p class="muted" style="margin:0 0 10px">Lee la música directamente de tu Synology por WebDAV y suena al momento, como en streaming. Con Wi-Fi, además, se guarda en una caché lo que escuchas (y la siguiente por adelantado). Para tener álbumes o playlists siempre en el móvil, usa «Descargar» en cada uno.</p>
       <div class="nasform">
         <label class="w">Dirección del WebDAV<input id="nasUrl" placeholder="http://192.168.1.50:5005" value="${esc(n.url || '')}" autocapitalize="off" autocorrect="off" inputmode="url"></label>
         <label>Usuario<input id="nasUser" value="${esc(n.user || '')}" autocapitalize="off" autocorrect="off"></label>
@@ -1725,7 +1733,8 @@ async function fillSourcePanel() {
         <label class="w">Carpeta de la música<input id="nasPath" placeholder="/music/Musica" value="${esc(n.path || '')}" autocapitalize="off" autocorrect="off"></label>
       </div>
       <div class="src-btns" style="margin-top:12px"><button class="btn" data-act="nasConnect">${store.id === 'nas' ? 'Guardar y volver a leer' : 'Conectar y leer'}</button>${store.id === 'nas' ? '<button class="btn ghost" data-act="rescan">Buscar cambios</button><button class="btn ghost" data-act="reread">Releer todos los metadatos</button>' : ''}</div>
-      ${store.id === 'nas' ? `<p class="muted" style="font-size:13px;margin:12px 0 0">Caché: ${ci || '—'} <button class="chip" data-act="nasClear" style="margin-left:6px">Vaciar caché</button></p>` : ''}
+      ${store.id === 'nas' ? `<p class="muted" style="font-size:13px;margin:12px 0 0">Caché automática (con Wi-Fi): ${ci || '—'} <button class="chip" data-act="nasClear" style="margin-left:6px">Vaciar caché</button></p>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">Descargadas para escuchar sin conexión: ${oi || '—'} ${Object.keys(S.offline).length ? '<button class="chip" data-act="dlClearAll" style="margin-left:6px">Quitar todas</button>' : ''}</p>` : ''}
       <p class="muted" style="font-size:12.5px;margin:10px 0 0">La contraseña se guarda solo en este móvil. Usa un usuario de DSM solo para esto, con permiso de lectura en la carpeta de música.</p>`;
     return;
   }
@@ -1796,7 +1805,7 @@ V.album = (q, id) => {
     <div class="meta">${artistLinks(a.artists)}${a.year ? ' · ' + esc(a.year) : ''} · ${plural(a.tracks.length, 'canción', 'canciones')}, ${fmtLong(a.duration)}</div>
     ${albumPaths(a)}</div></div>
     ${(() => { const mg = q.get('mg') === '1', ctx = 'album:' + a.id + (mg ? '|mg' : ''), ids = mg ? a.tracks.filter(isLiked) : a.tracks;
-      return actionsBar(ctx, `<button class="iconbtn" data-imgpick="album:${esc(a.id)}" title="Cambiar carátula" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg></button><button class="iconbtn" data-editalbum="${esc(a.id)}" title="Editar álbum" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>` + likedChip(a.tracks, q, '#/album/' + enc(a.id))) + (ids.length ? trackList(ids, { ctx, num: 'track', album: false, cover: false, discs: true }) : '<div class="empty">Ninguna canción de este álbum está en Me gusta.</div>'); })()}
+      return actionsBar(ctx, dlButton('album:' + a.id) + `<button class="iconbtn" data-imgpick="album:${esc(a.id)}" title="Cambiar carátula" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg></button><button class="iconbtn" data-editalbum="${esc(a.id)}" title="Editar álbum" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>` + likedChip(a.tracks, q, '#/album/' + enc(a.id))) + (ids.length ? trackList(ids, { ctx, num: 'track', album: false, cover: false, discs: true }) : '<div class="empty">Ninguna canción de este álbum está en Me gusta.</div>'); })()}
     ${more.length ? `<h2>Más de ${esc(a.artists[0])} <a href="#/artista/${enc(norm(a.artists[0]))}">Ver perfil</a></h2><div class="row-scroll">${more.map(x => albumCard(x, x.year || 'Álbum')).join('')}</div>` : ''}`;
 };
 V.carpeta = (q, id) => {
@@ -1808,7 +1817,7 @@ V.carpeta = (q, id) => {
   const own = f.own && L.playlists.get(f.own);
   return `<div class="hero">${folderArt(f)}<div class="txt"><div class="kicker">${f.mine ? 'Tu carpeta' : 'Carpeta'}${par ? ` · <a href="#/carpeta/${enc(par.id)}" style="text-decoration:underline">${esc(par.title)}</a>` : ''}</div><h1 class="big">${esc(f.title)}</h1>
     <div class="meta">${[subs.length && plural(subs.length, 'carpeta', 'carpetas'), plural(c.pl, 'playlist', 'playlists'), plural(tr.length, 'canción', 'canciones')].filter(Boolean).join(' · ')}</div></div></div>
-    ${actionsBar('folder:' + f.id, f.mine ? `<button class="iconbtn" data-fmenu="${esc(f.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '')}
+    ${actionsBar('folder:' + f.id, dlButton('folder:' + f.id) + (f.mine ? `<button class="iconbtn" data-fmenu="${esc(f.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : ''))}
     <div class="grid">
       ${f.mine ? `<div class="card" data-act="newPl" data-folder="${esc(f.id)}"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></div><b>Nueva playlist</b><small>Dentro de ${esc(f.title)}</small></div><div class="card" data-act="newFolder" data-folder="${esc(f.id)}"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h7l2 2h9v12H3zm8 4v3H8v2h3v3h2v-3h3v-2h-3V9z"/></svg></div><b>Nueva carpeta</b><small>Dentro de ${esc(f.title)}</small></div>` : ''}
       ${own ? `<div class="card" data-go="#/playlist/${enc(own.id)}">${playlistArt(own)}<b>Canciones sueltas</b><small>Directamente en ${esc(f.title)} · ${own.tracks.length}</small><button class="fab" data-playctx="playlist:${esc(own.id)}">${ic('play')}</button></div>` : ''}
@@ -1821,7 +1830,7 @@ V.playlist = (q, id) => {
   return `<div class="hero">${playlistArt(p)}<div class="txt"><div class="kicker">${p.mine ? 'Tu playlist' : 'Playlist'}${p.parent && L.folders.has(p.parent) ? ` · <a href="#/carpeta/${enc(p.parent)}" style="text-decoration:underline">${esc(L.folders.get(p.parent).title)}</a>` : ''}</div><h1 class="big">${esc(p.title)}</h1>
     <div class="meta">${arts.length ? artistLinks(arts) + (arts.length >= 4 ? ' y más' : '') + ' · ' : ''}${plural(p.tracks.length, 'canción', 'canciones')}, ${fmtLong(p.duration)}</div></div></div>
     ${(() => { const mg = q.get('mg') === '1', ctx = 'playlist:' + p.id + (mg ? '|mg' : ''), ids = mg ? p.tracks.filter(isLiked) : p.tracks;
-      return actionsBar(ctx, (p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '') + likedChip(p.tracks, q, '#/playlist/' + enc(p.id)))
+      return actionsBar(ctx, dlButton('playlist:' + p.id) + (p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '') + likedChip(p.tracks, q, '#/playlist/' + enc(p.id)))
         + (ids.length ? trackList(ids, { ctx }) : `<div class="empty">${mg ? 'Ninguna canción de esta playlist está en Me gusta.' : 'Esta playlist está vacía.<br>Añade canciones con el botón ⋯ de cualquier canción → «Añadir a playlist».'}</div>`); })()}`;
 };
 V.artista = (q, id) => {
@@ -1852,7 +1861,7 @@ V.megusta = () => {
   const ids = S.likes.filter(x => L.tracks.has(x));
   $('#heroBg').style.setProperty('--hero', ({ neon: '#7a1652', claro: '#f6c1c9', retro: '#f0b9a8', matrix: '#004d14', pixel: '#7e2553' })[curTheme()] || '#7a2f1c');
   return `<div class="hero"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
-    ${ids.length ? actionsBar('likes') + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
+    ${ids.length ? actionsBar('likes', dlButton('likes')) + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
 };
 /* =========================================================
    Estadísticas (tipo Wrapped)
@@ -2041,13 +2050,14 @@ function bindView() {
    Eventos
    ========================================================= */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
+  const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
   if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); route.keepScroll = true; route(); renderPlayer(); toast('Estilo: ' + THEMES[curTheme()].name); return; }
+  if (el.dataset.dl) return toggleDownload(el.dataset.dl, el);
   if (el.dataset.radio) return playArtistRadio(L.artists.get(el.dataset.radio));
   if (el.dataset.genre) return playGenreRadio(el.dataset.genre);
   if (el.dataset.plmenu) return openPlMenu(el.dataset.plmenu, el);
@@ -2100,6 +2110,11 @@ document.addEventListener('click', async e => {
     S.nas = { url, user: $('#nasUser').value.trim(), pass: $('#nasPass').value, path: path ? (path.startsWith('/') ? path : '/' + path) : '/' };
     save('nas'); await DB.put('kv', 'nas', S.nas); showNasForm = false;
     await useSource('nas');
+  }
+  else if (act === 'dlClearAll') {
+    if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez'; return; }
+    try { await NAS.removeOffline({ ...STORES.nas.cfg(), rels: Object.keys(S.offline) }); } catch {}
+    S.offline = {}; save('offline'); toast('Descargas quitadas'); fillSourcePanel();
   }
   else if (act === 'nasClear') { try { await NAS.clearCache(); toast('Caché vaciada'); } catch {} fillSourcePanel(); }
   else if (act === 'pkUse') { $('#picker').classList.remove('open'); S.devicePath = pkPath; save('devicePath'); await DB.put('kv', 'devicePath', pkPath); await useSource('device'); }
@@ -2369,6 +2384,44 @@ function playGenreRadio(g) {
   const k = norm(g); const ids = shuffled([...L.tracks.values()].filter(t => genresOf(t).some(x => norm(x) === k)).map(t => t.id)).slice(0, 150);
   if (!ids.length) return toast('No hay canciones de ' + g);
   playList(ids, 0, { ctx: 'genre:' + g, exact: true }); toast('Radio de ' + g);
+}
+
+/* ---------- Descargas para escuchar sin conexión (Synology) ---------- */
+const canDownload = () => store.id === 'nas';
+const isOffline = id => { const t = L.tracks.get(id); return !!(t && S.offline[t.src || t.path]); };
+let dlBusy = false;
+function dlButton(ctx) {
+  if (!canDownload()) return '';
+  const ids = ctxIds(ctx); if (!ids.length) return '';
+  const done = ids.filter(isOffline).length, all = done === ids.length;
+  return `<button class="chip dlchip ${all ? 'on' : ''}" data-dl="${esc(ctx)}" title="${all ? 'Descargado: suena sin conexión' : 'Descargar para escuchar sin conexión'}">${ic(all ? 'check' : 'download')}${all ? 'Descargado' : done ? `Descargar (${done}/${ids.length})` : 'Descargar'}</button>`;
+}
+async function toggleDownload(ctx, el) {
+  if (dlBusy) return toast('Ya hay una descarga en marcha');
+  const ids = ctxIds(ctx); const todo = ids.filter(id => !isOffline(id));
+  if (!todo.length) {
+    if (!el.classList.contains('armed')) { el.classList.add('armed'); el.innerHTML = ic('close') + '¿Quitar la descarga?'; setTimeout(() => { if (el.isConnected) { el.classList.remove('armed'); route.keepScroll = true; route(); } }, 3500); return; }
+    const rels = ids.map(id => L.tracks.get(id)).map(t => t.src || t.path);
+    try { await NAS.removeOffline({ ...STORES.nas.cfg(), rels }); } catch {}
+    for (const r of rels) delete S.offline[r]; S.offline = { ...S.offline }; save('offline');
+    toast('Descarga quitada (siguen en el NAS)'); route.keepScroll = true; route(); return;
+  }
+  dlBusy = true; let ok = 0, fail = 0;
+  busyShow('Descargando para escuchar sin conexión…');
+  try {
+    for (const id of todo) {
+      const t = L.tracks.get(id); const rel = t.src || t.path;
+      $('#busyT').textContent = `Descargando ${ok + fail + 1}/${todo.length}`; $('#busyS').textContent = t.title + ' · ' + t.artists.join(', ');
+      $('#busyP').style.width = ((ok + fail) / todo.length * 100) + '%'; $('#busyN').textContent = 'Puedes seguir usando la app mientras tanto.';
+      try { const r = await NAS.cache({ ...STORES.nas.cfg(), rel, size: t.size || 0, pin: true }); if (r?.path) { S.offline[rel] = Date.now(); ok++; } else fail++; }
+      catch { fail++; }
+      if ((ok + fail) % 5 === 0) save('offline');
+    }
+  } finally {
+    S.offline = { ...S.offline }; save('offline'); busyHide(); dlBusy = false;
+    toast(fail ? `Descargadas ${ok}; ${fail} no se pudieron descargar (¿VPN conectada?)` : `${plural(ok, 'canción descargada', 'canciones descargadas')}: suenan sin conexión`);
+    route.keepScroll = true; route();
+  }
 }
 
 /* ---------- Carpetas tuyas para playlists ---------- */

@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.4.0
+- Synology: las canciones suenan al momento, en streaming (como Jellyfin), en vez de esperar a descargarse enteras.
+- La caché automática solo se llena con Wi-Fi (con datos móviles solo streaming, para no gastar el doble).
+- «Descargar» en álbumes, playlists, carpetas y Me gusta: quedan guardadas en el móvil y suenan sin conexión ni VPN. Se marcan con una flecha y se pueden quitar.
+
 ## v2.3.0
 - Móvil: nuevo modo «Synology (WebDAV)» en Biblioteca. Lee la música directamente del NAS (con la VPN si estás fuera), sin copiarla al móvil. Cada canción se descarga al ponerla y la siguiente por adelantado; se guardan en una caché de hasta 3 GB, así lo último escuchado suena sin conexión.
 - En el PC, la carpeta del Synology se puede usar conectándola como unidad de red y eligiéndola en Biblioteca.
