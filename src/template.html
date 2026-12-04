@@ -1403,12 +1403,30 @@ async function loadCurrent(autoplay) {
   if (!url) { audio.removeAttribute('src'); if (autoplay) { toast(store.id === 'folder' ? 'Da acceso a tu carpeta de música para reproducir' : 'No encuentro el archivo de «' + t.title + '»'); renderBanner(); } renderPlayer(); return; }
   if (P.url?.startsWith('blob:')) URL.revokeObjectURL(P.url); P.url = url;
   audio.src = url;
-  if (autoplay) { try { await audio.play(); } catch {} }
+  P.fellBack = false;
+  if (autoplay) { try { await audio.play(); } catch (e) { if (e?.name === 'NotAllowedError') toast('Pulsa ▶ para escuchar'); } }
   S.plays[id] = (S.plays[id] || 0) + (autoplay ? 1 : 0); save('plays');
   if (autoplay) { const rc = (P.ctx || 'tr:' + id).replace(/\|mg$/, ''); S.recents = [rc, ...S.recents.filter(x => x !== rc)].slice(0, 24); save('recents'); }
   saveSession(); renderPlayer(); markPlaying(); renderQueue(); mediaSession(t);
   if (store.prefetch && autoplay) { const nx = L.tracks.get(P.list[P.pos + 1]); if (nx) store.prefetch(nx.src || nx.path); }
 }
+/* Si una canción no se puede reproducir: en el Synology se descarga entera y suena desde el móvil; si no, se avisa del motivo */
+audio.addEventListener('error', async () => {
+  const id = P.cur, t = L.tracks.get(id), err = audio.error; if (!t || !audio.getAttribute('src')) return;
+  const why = { 1: 'cancelada', 2: 'error de red', 3: 'no se puede descodificar', 4: 'formato o dirección no admitidos' }[err?.code] || 'desconocido';
+  if (store.id === 'nas' && !P.fellBack && /^http:\/\/127\.0\.0\.1/.test(audio.src)) {
+    P.fellBack = true; const at = audio.currentTime || 0;
+    toast('Descargando «' + t.title + '» para reproducirla…');
+    try {
+      const r = await NAS.cache({ ...STORES.nas.cfg(), rel: t.src || t.path, size: STORES.nas.sizeOf(t.src || t.path), wifiOnly: false });
+      if (P.cur !== id || !r?.path) return;
+      audio.src = window.Capacitor.convertFileSrc('file://' + r.path); if (at) audio.currentTime = at;
+      await audio.play().catch(() => {}); return;
+    } catch (e) { toast('No se puede reproducir «' + t.title + '»: ' + (e.message || e)); return; }
+  }
+  toast('No se puede reproducir «' + t.title + '» (' + why + ')');
+  console.warn('audio error', err?.code, err?.message, audio.src);
+});
 function saveSession() { S.session = { list: P.list, base: P.base, pos: P.pos, ctx: P.ctx, t: audio.currentTime || 0 }; save('session'); }
 async function next(auto) {
   if (!P.list.length) return;
@@ -2068,6 +2086,8 @@ function bindView() {
    Eventos
    ========================================================= */
 document.addEventListener('click', async e => {
+  // Móvil: tocar cualquier parte de la barra del reproductor (salvo sus botones) lo abre en grande
+  if (e.target.closest('#player') && !e.target.closest('button,input,[data-like]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
   const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }

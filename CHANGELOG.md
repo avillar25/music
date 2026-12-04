@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.5.1
+- Móvil: tocar cualquier parte de la barra del reproductor (también el nombre del artista) lo abre en grande; los botones siguen funcionando igual.
+- Synology: si una canción no suena por streaming, se descarga entera y suena desde el móvil.
+- Si una canción no se puede reproducir, se avisa con el motivo en vez de quedarse en silencio.
+
 ## v2.5.0
 - Sincronización entre el PC y el móvil: me gusta, playlists y carpetas propias, ediciones, carátulas y fotos de internet y estadísticas se guardan en Music-datos.json, junto a Albumes y Playlists.
 - Se sincroniza sola al abrir la app, al volver a ella y unos segundos después de cada cambio; también con «Sincronizar ahora» en Ajustes.

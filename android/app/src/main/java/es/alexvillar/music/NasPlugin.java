@@ -426,7 +426,7 @@ public class NasPlugin extends Plugin {
             if (seg.length < 3 || !seg[1].equals(token)) { out.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1)); return; }
             String id = seg[2]; int dot = id.indexOf('.'); if (dot > 0) id = id.substring(0, dot);
             String rel = new String(Base64.decode(id, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING), StandardCharsets.UTF_8);
-            Request.Builder b = new Request.Builder().url(k.base + enc(k.root + rel)).header("Authorization", k.auth);
+            Request.Builder b = new Request.Builder().url(k.base + enc(k.root + rel)).header("Authorization", k.auth).header("Accept-Encoding", "identity");
             if (range != null) b.header("Range", range);
             if ("HEAD".equals(method)) b.head();
             try (Response r = http.newCall(b.build()).execute()) {
