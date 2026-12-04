@@ -431,6 +431,86 @@ html[data-theme=neon] .search input:focus{border-color:var(--acc);box-shadow:var
 .themes button{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-weight:650}
 .themes button.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .themes i{width:34px;height:22px;border-radius:6px;display:block}
+
+/* =================== Ajustes =================== */
+#gear{display:none}
+@media (max-width:860px){#gear{display:grid;place-items:center;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;z-index:16;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--panel2) 85%,transparent);color:var(--text);backdrop-filter:blur(8px)}#gear .ic{width:20px;height:20px}body:has(#np.open) #gear{display:none}}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:12px}
+.theme-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:14px;background:var(--panel2);border:2px solid transparent;text-align:left;position:relative}
+.theme-card:hover{border-color:var(--line)}
+.theme-card.on{border-color:var(--acc)}
+.tc-sw{width:100%;height:70px;border-radius:9px;margin-bottom:6px;box-shadow:inset 0 0 0 1px #ffffff1a}
+.theme-card small{color:var(--mute);font-size:12.5px}
+.tc-ok{position:absolute;top:18px;right:18px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--acc);color:#fff}
+
+/* =================== Estilos claros (Claro y Casete retro) =================== */
+html:is([data-theme=claro],[data-theme=retro]) .bigplay,html:is([data-theme=claro],[data-theme=retro]) .card .fab{color:#fff}
+html:is([data-theme=claro],[data-theme=retro]) .playbtn{background:var(--text);color:var(--panel)}
+html:is([data-theme=claro],[data-theme=retro]) .btn{background:var(--text);color:var(--panel)}
+html:is([data-theme=claro],[data-theme=retro]) .btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}
+html:is([data-theme=claro],[data-theme=retro]) .chip.on{background:var(--text);color:var(--panel)}
+html:is([data-theme=claro],[data-theme=retro]) .mgchip.on{background:var(--acc);color:#fff}
+html:is([data-theme=claro],[data-theme=retro]) #menu,html:is([data-theme=claro],[data-theme=retro]) #busy{background:var(--panel);box-shadow:0 0 0 1px var(--line),0 16px 40px #0003}
+html:is([data-theme=claro],[data-theme=retro]) #toast{background:var(--text);color:var(--panel)}
+html:is([data-theme=claro],[data-theme=retro]) input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--text) var(--p),var(--line) var(--p))}
+html:is([data-theme=claro],[data-theme=retro]) input[type=range]:hover::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--acc) var(--p),var(--line) var(--p))}
+html:is([data-theme=claro],[data-theme=retro]) input[type=range]::-webkit-slider-thumb{background:var(--text)}
+html:is([data-theme=claro],[data-theme=retro]) .mini-prog i{background:var(--acc)}
+html:is([data-theme=claro],[data-theme=retro]) #heroBg{opacity:.35}
+html:is([data-theme=claro],[data-theme=retro]) .az{background:color-mix(in srgb,var(--panel) 90%,transparent);box-shadow:0 0 0 1px var(--line)}
+html:is([data-theme=claro],[data-theme=retro]) .az button[disabled]{color:var(--line)}
+html:is([data-theme=claro],[data-theme=retro]) .top1{background:var(--panel2)}
+html:is([data-theme=claro],[data-theme=retro]) .top1:hover{background:var(--hover)}
+html:is([data-theme=claro],[data-theme=retro]) .stile.big b,html:is([data-theme=claro],[data-theme=retro]) .stile.big span{color:#fff}
+html:is([data-theme=claro],[data-theme=retro]) .stile.big{background:var(--acc)}
+html:is([data-theme=claro],[data-theme=retro]) .bio p{color:var(--text)}
+html:is([data-theme=claro],[data-theme=retro]) #sheet .box{background:var(--panel)}
+html:is([data-theme=claro],[data-theme=retro]) ::-webkit-scrollbar-thumb{background:var(--line);border-color:var(--bg)}
+html:is([data-theme=claro],[data-theme=retro]) .tc-sw{box-shadow:inset 0 0 0 1px #0002}
+@media (max-width:860px){
+  html:is([data-theme=claro],[data-theme=retro]) #player{background:var(--panel);box-shadow:0 0 0 1px var(--line),0 6px 20px #0002}
+  html:is([data-theme=claro],[data-theme=retro]) #player .playbtn{background:none;color:var(--text)}
+  html:is([data-theme=claro],[data-theme=retro]) #tabs{background:linear-gradient(0deg,var(--bg) 60%,color-mix(in srgb,var(--bg) 90%,transparent))}
+  html:is([data-theme=claro],[data-theme=retro]) #main{background:var(--bg)}
+}
+
+html:is([data-theme=claro],[data-theme=retro]) .paths em{color:var(--acc)}
+/* ---------- Claro ---------- */
+html[data-theme=claro]{--bg:#f2f2f7;--panel:#ffffff;--panel2:#f2f2f7;--hover:#e9e9ee;--line:#d1d1d6;--text:#1c1c1e;--mute:#6e6e73;--dim:#8e8e93;--acc:#fa2d48;--acc2:#fa2d48}
+html[data-theme=claro] .hero .art{box-shadow:0 14px 34px #0003}
+html[data-theme=claro] .card .art{box-shadow:0 6px 16px #0002}
+html[data-theme=claro] .nav a.on .ic,html[data-theme=claro] #tabs a.on{color:var(--acc)}
+
+/* ---------- Casete retro ---------- */
+html[data-theme=retro]{--bg:#e6dcc4;--panel:#f3ecdc;--panel2:#ece2cb;--hover:#f6d74355;--line:#1a1a1a;--text:#1a1a1a;--mute:#5a5246;--dim:#8a806e;--acc:#e8452c;--acc2:#f6d743;--r:0px}
+html[data-theme=retro],html[data-theme=retro] body,html[data-theme=retro] button,html[data-theme=retro] input{font-family:'Courier New',ui-monospace,Menlo,Consolas,monospace}
+html[data-theme=retro] #side,html[data-theme=retro] #main,html[data-theme=retro] #queue{border:2px solid #1a1a1a;border-radius:0}
+html[data-theme=retro] h1.big,html[data-theme=retro] h2,html[data-theme=retro] .logo{text-transform:uppercase;letter-spacing:0}
+html[data-theme=retro] .art,html[data-theme=retro] .card .art,html[data-theme=retro] .hero .art{border-radius:0!important;box-shadow:none!important;outline:2px solid #1a1a1a}
+html[data-theme=retro] .card.round .art,html[data-theme=retro] .hero.round .art{border-radius:50%!important}
+html[data-theme=retro] .bigplay,html[data-theme=retro] .card .fab,html[data-theme=retro] .playbtn,html[data-theme=retro] .btn,html[data-theme=retro] .chip{border-radius:0;border:2px solid #1a1a1a;box-shadow:3px 3px 0 #1a1a1a}
+html[data-theme=retro] .bigplay{background:var(--acc)}
+html[data-theme=retro] .tr.playing{background:var(--acc2)}
+html[data-theme=retro] .tr.playing .ttl,html[data-theme=retro] .tr.playing .n span{color:#1a1a1a}
+html[data-theme=retro] .tr{border-radius:0}
+html[data-theme=retro] .tl-head{border-bottom:2px solid #1a1a1a}
+html[data-theme=retro] .card:hover{background:var(--hover)}
+html[data-theme=retro] .nav a{border-radius:0}
+html[data-theme=retro] .nav a.on{background:var(--acc2);color:#1a1a1a}
+html[data-theme=retro] .nav a.on .ic{color:#1a1a1a}
+html[data-theme=retro] .logo i{border-radius:0;border:2px solid #1a1a1a;background:var(--acc)}
+html[data-theme=retro] .panel,html[data-theme=retro] .stile,html[data-theme=retro] .theme-card,html[data-theme=retro] .top1,html[data-theme=retro] .bio{border-radius:0;border:2px solid #1a1a1a}
+html[data-theme=retro] #player{border-top:2px solid #1a1a1a;background:var(--panel)}
+html[data-theme=retro] ::selection{background:var(--acc2)}
+
+/* ---------- Color del disco ---------- */
+html[data-theme=disco] #heroBg{height:100%;opacity:.9;background:linear-gradient(180deg,var(--hero,#2a2a31) 0%,var(--panel) 70%)}
+html[data-theme=disco] .bigplay,html[data-theme=disco] .card .fab{background:var(--acc);color:#111;box-shadow:0 8px 24px color-mix(in srgb,var(--acc) 40%,transparent)}
+html[data-theme=disco] #player{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
+html[data-theme=disco] #np .npbg{opacity:1}
+html[data-theme=disco] .nav a.on .ic,html[data-theme=disco] .tr.playing .ttl{color:var(--acc)}
+html[data-theme=disco] body,html[data-theme=disco] #side,html[data-theme=disco] #main,html[data-theme=disco] #player{transition:background-color .6s}
+@media (max-width:860px){html[data-theme=disco] #player{background:color-mix(in srgb,var(--acc) 22%,var(--panel2))}}
 </style>
 </head>
 <body class="empty-player">
@@ -440,6 +520,7 @@ html[data-theme=neon] .search input:focus{border-color:var(--acc);box-shadow:var
     <nav class="nav" id="nav"></nav>
     <div class="side-foot" id="sideFoot"></div>
   </aside>
+  <a id="gear" href="#/ajustes" title="Ajustes" aria-label="Ajustes"></a>
   <main id="main"><div id="heroBg"></div><div id="view-wrap" style="position:relative;padding:22px 28px 0"><div id="banner"></div></div><div id="view"></div></main>
   <aside id="queue"><header>Cola <button class="iconbtn" data-act="toggleQueue" title="Cerrar"><svg class="ic" viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></svg></button></header><div class="qbody" id="qbody"></div></aside>
 </div>
@@ -527,6 +608,7 @@ const I = {
   addq:'<path d="M3 5h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm14-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/>',
   nextup:'<path d="M3 5h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm11 0v6l6-3z"/>',
   note:'<path d="M9 18V6l11-2v12h-.1A3 3 0 1 1 18 13.2V7.3L11 8.6V18h-.1A3 3 0 1 1 9 15.2z"/>',
+  gear:'<path d="M19.14 12.94a7 7 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.49-.42h-3.84a.5.5 0 0 0-.49.42l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.68 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7 7 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54a.5.5 0 0 0 .49.42h3.84a.5.5 0 0 0 .49-.42l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/>',
   radio:'<path d="M3.2 6.2 16.6 1l.7 1.9L6.6 7H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 .2-.6zM7.5 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6M13 11v2h6v-2zm0 4v2h6v-2z"/>',
   chart:'<path d="M5 9h3v10H5zm5.5-5h3v15h-3zM16 13h3v6h-3z"/>',
   clock:'<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m-1 3v6l5 3 1-1.6-4-2.4V7z"/>',
@@ -536,11 +618,35 @@ const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n]}</
 /* =========================================================
    Base de datos local (IndexedDB)
    ========================================================= */
-const heroDef = () => document.documentElement.dataset.theme === 'neon' ? '#3a1670' : '#2a2a31';
+const THEMES = {
+  neon:    { name: 'Neón', desc: 'Noche morada, rosa y cian', meta: '#0b0719', hero: '#3a1670', sw: 'linear-gradient(135deg,#0b0719 45%,#ff3ea5 45% 72%,#3de2ff 72%)' },
+  clasico: { name: 'Clásico', desc: 'Oscuro con naranja', meta: '#0b0b0d', hero: '#2a2a31', sw: 'linear-gradient(135deg,#0b0b0d 55%,#ff6a3d 55%)' },
+  claro:   { name: 'Claro', desc: 'Blanco limpio, acento rojo', meta: '#f2f2f7', hero: '#d9d9e0', sw: 'linear-gradient(135deg,#ffffff 55%,#fa2d48 55%)' },
+  disco:   { name: 'Color del disco', desc: 'Se tiñe con la carátula', meta: '#0b0b0d', hero: '#2a2a31', sw: 'linear-gradient(135deg,#1f3d6b,#7a2f8a 50%,#e0803a)' },
+  retro:   { name: 'Casete retro', desc: 'Papel, bordes y máquina', meta: '#e9e0cc', hero: '#d8ccb0', sw: 'linear-gradient(135deg,#efe7d6 50%,#e8452c 50% 75%,#f6d743 75%)' },
+};
+const curTheme = () => THEMES[document.documentElement.dataset.theme] ? document.documentElement.dataset.theme : 'neon';
+const heroDef = () => THEMES[curTheme()].hero;
 function setTheme(t) {
+  if (!THEMES[t]) t = 'neon';
   document.documentElement.dataset.theme = t; S.theme = t; save('theme');
   try { localStorage.setItem('music-theme', t); } catch {}
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'neon' ? '#0b0719' : '#0b0b0d');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES[t].meta);
+  const st = document.documentElement.style;
+  if (t === 'disco') { const tr = L.tracks.get(P.cur); if (tr) dominant(tr.cover).then(applyDisco); }
+  else for (const v of ['--acc', '--acc2', '--bg', '--panel', '--panel2', '--hover', '--line']) st.removeProperty(v);
+}
+/* Estilo «Color del disco»: los colores salen de la carátula que suena */
+function applyDisco(c) {
+  if (curTheme() !== 'disco' || !c) return;
+  const m = c.match(/\d+/g); if (!m) return;
+  let [r, g, b] = m.map(Number).map(x => x / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = Math.round(h * 60 + 360) % 360;
+  const sat = mx ? d / mx : 0; const S2 = sat < 0.12 ? 0 : Math.max(55, Math.round(sat * 100)); if (sat < 0.12) h = 260;
+  const st = document.documentElement.style;
+  st.setProperty('--acc', `hsl(${h} ${S2 || 15}% 62%)`); st.setProperty('--acc2', `hsl(${(h + 28) % 360} ${S2 || 15}% 70%)`);
+  st.setProperty('--bg', `hsl(${h} ${Math.min(S2, 40)}% 5%)`); st.setProperty('--panel', `hsl(${h} ${Math.min(S2, 35)}% 9%)`);
+  st.setProperty('--panel2', `hsl(${h} ${Math.min(S2, 30)}% 13%)`); st.setProperty('--hover', `hsl(${h} ${Math.min(S2, 30)}% 17%)`); st.setProperty('--line', `hsl(${h} ${Math.min(S2, 25)}% 22%)`);
 }
 const DB = {
   db: null,
@@ -1216,6 +1322,7 @@ let lastSave = 0;
 audio.addEventListener('timeupdate', () => { renderTime(); if (Date.now() - lastSave > 5000) { lastSave = Date.now(); saveSession(); } });
 
 function mediaSession(t) {
+  if (curTheme() === 'disco') dominant(t.cover).then(applyDisco);
   if (!('mediaSession' in navigator)) return;
   cover(t.cover).then(u => {
     navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artists.join(', '), album: t.album, artwork: u ? [{ src: u, sizes: '512x512' }] : [] });
@@ -1600,7 +1707,7 @@ V.artista = (q, id) => {
 };
 V.megusta = () => {
   const ids = S.likes.filter(x => L.tracks.has(x));
-  $('#heroBg').style.setProperty('--hero', document.documentElement.dataset.theme === 'neon' ? '#7a1652' : '#7a2f1c');
+  $('#heroBg').style.setProperty('--hero', curTheme() === 'neon' ? '#7a1652' : curTheme() === 'claro' ? '#f6c1c9' : curTheme() === 'retro' ? '#f0b9a8' : '#7a2f1c');
   return `<div class="hero"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
     ${ids.length ? actionsBar('likes') + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
 };
@@ -1696,9 +1803,7 @@ V.biblioteca = () => {
   const guessed = [...L.tracks.values()].filter(t => !/^(albumes|albums|album|discos|playlists|playlist|listas)/i.test(norm(t.path))).length;
   setTimeout(updateEstimate, 0);
   return `<h1 class="big">Biblioteca</h1>
-    <div class="panel"><h3>Estilo</h3><div class="themes">
-      <button data-theme-set="neon" class="${(S.theme || 'neon') === 'neon' ? 'on' : ''}"><i style="background:linear-gradient(135deg,#0b0719 40%,#ff3ea5 40% 70%,#3de2ff 70%)"></i>Neón</button>
-      <button data-theme-set="clasico" class="${S.theme === 'clasico' ? 'on' : ''}"><i style="background:linear-gradient(135deg,#0b0b0d 55%,#ff6a3d 55%)"></i>Clásico</button></div></div>
+    <a class="panel" href="#/ajustes" style="display:flex;align-items:center;gap:12px">${ic('gear')}<div><b>Ajustes</b><div class="muted" style="font-size:13px">Cambia el estilo de la app</div></div><span class="muted" style="margin-left:auto">›</span></a>
     <div class="panel"><h3>Tu carpeta de música</h3>${sourcePanel()}<p class="muted" style="font-size:13px;margin:12px 0 0">Carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p></div>
     <div class="panel"><h3>Tu biblioteca</h3><div class="stats">
       <div class="stat"><b>${L.tracks.size}</b><span>canciones</span></div>
@@ -1745,19 +1850,32 @@ async function renderBanner() {
     b.classList.add('show');
   } else b.classList.remove('show');
 }
+V.ajustes = () => {
+  const cur = curTheme();
+  return `<h1 class="big">Ajustes</h1>
+    <h2>Estilo</h2>
+    <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button class="theme-card ${k === cur ? 'on' : ''}" data-theme-set="${k}">
+      <span class="tc-sw" style="background:${t.sw}"></span><b>${t.name}</b><small>${t.desc}</small>${k === cur ? `<span class="tc-ok">En uso</span>` : ''}</button>`).join('')}</div>
+    <p class="muted" style="font-size:13px">El estilo se guarda en cada dispositivo. «Color del disco» cambia de colores con cada canción que suena.</p>
+    <h2>Más</h2>
+    <a class="panel" href="#/biblioteca" style="display:flex;align-items:center;gap:12px">${ic('lib')}<div><b>Biblioteca</b><div class="muted" style="font-size:13px">Tu carpeta de música, carátulas y fotos de artistas</div></div><span class="muted" style="margin-left:auto">›</span></a>
+    <a class="panel" href="#/estadisticas" style="display:flex;align-items:center;gap:12px">${ic('chart')}<div><b>Estadísticas</b><div class="muted" style="font-size:13px">Lo que más escuchas</div></div><span class="muted" style="margin-left:auto">›</span></a>
+    <p class="muted" style="font-size:13px">Music ${esc(APP_VERSION)}</p>`;
+};
 function notFound() { return '<div class="empty">No encuentro esto. Puede que lo hayas borrado.</div>'; }
 
 /* =========================================================
    Navegación
    ========================================================= */
-const NAV = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['megusta', 'Me gusta', 'heart'], ['estadisticas', 'Estadísticas', 'chart'], ['biblioteca', 'Biblioteca', 'lib']];
+const NAV = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['megusta', 'Me gusta', 'heart'], ['estadisticas', 'Estadísticas', 'chart'], ['biblioteca', 'Biblioteca', 'lib'], ['ajustes', 'Ajustes', 'gear']];
 const TABS = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['biblioteca', 'Biblioteca', 'lib']];
 function renderNav(cur) {
   const sec = { album: 'albumes', playlist: 'playlists', carpeta: 'playlists', artista: 'artistas' }[cur] || cur;
   $('#nav').innerHTML = NAV.map(([k, l, i], n) => (n === 5 ? '<hr>' : '') + `<a href="#/${k}" class="${k === sec ? 'on' : ''}">${ic(i)}${l}</a>`).join('');
   $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<a href="#/${k}" class="${k === sec ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
 }
-function renderSideFoot() { $('#sideFoot').textContent = L.tracks.size ? `${L.tracks.size} canciones · ${APP_VERSION}` : APP_VERSION; }
+function renderGear() { const g = $('#gear'); if (g && !g.innerHTML) g.innerHTML = ic('gear'); }
+function renderSideFoot() { renderGear(); $('#sideFoot').textContent = L.tracks.size ? `${L.tracks.size} canciones · ${APP_VERSION}` : APP_VERSION; }
 function route() {
   const h = location.hash.replace(/^#\/?/, '') || 'inicio';
   const [path, qs] = h.split('?'); const [name, ...rest] = path.split('/');
@@ -1786,7 +1904,7 @@ document.addEventListener('click', async e => {
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
-  if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); route.keepScroll = true; route(); return; }
+  if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); route.keepScroll = true; route(); renderPlayer(); toast('Estilo: ' + THEMES[curTheme()].name); return; }
   if (el.dataset.radio) return playArtistRadio(L.artists.get(el.dataset.radio));
   if (el.dataset.genre) return playGenreRadio(el.dataset.genre);
   if (el.dataset.plmenu) return openPlMenu(el.dataset.plmenu, el);
@@ -2544,6 +2662,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
   try { await DB.open(); } catch (e) { $('#view').innerHTML = '<div class="empty">Este navegador no permite guardar datos (¿modo incógnito?).</div>'; return; }
   await loadState();
   if (S.theme && S.theme !== document.documentElement.dataset.theme) setTheme(S.theme);
+  else document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES[curTheme()].meta);
   if (!STORES[S.source]?.supported) S.source = defaultSource();
   store = STORES[S.source];
   audio.volume = S.volume ?? 1;

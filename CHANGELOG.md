@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.1.0
+- Nuevo botón Ajustes (en el menú del PC y como ruedecita arriba a la derecha en el móvil).
+- Cinco estilos para elegir al momento: Neón, Clásico, Claro, Color del disco (se tiñe con la carátula que suena) y Casete retro.
+
 ## v2.0.0
 - Nuevo estilo Neón: noche morada con rosa y cian, brillos en carátulas, botones y la canción que suena.
 - Biblioteca → Estilo: elige Neón o Clásico (el de antes) cuando quieras.
