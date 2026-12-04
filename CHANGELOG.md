@@ -1,5 +1,11 @@
 # Cambios
 
+## v2.5.0
+- Sincronización entre el PC y el móvil: me gusta, playlists y carpetas propias, ediciones, carátulas y fotos de internet y estadísticas se guardan en Music-datos.json, junto a Albumes y Playlists.
+- Se sincroniza sola al abrir la app, al volver a ella y unos segundos después de cada cambio; también con «Sincronizar ahora» en Ajustes.
+- Si cambias cosas distintas en cada dispositivo se juntan; las escuchas de los dos se suman.
+- El móvil puede guardar archivos en el Synology (el usuario necesita lectura y escritura).
+
 ## v2.4.0
 - Synology: las canciones suenan al momento, en streaming (como Jellyfin), en vez de esperar a descargarse enteras.
 - La caché automática solo se llena con Wi-Fi (con datos móviles solo streaming, para no gastar el doble).

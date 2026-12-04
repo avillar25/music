@@ -30,6 +30,11 @@ La música **no** se sube a ningún sitio ni va en este repositorio: Music la le
 - **Móvil (app de Android):** eliges una carpeta del móvil. Pide el permiso «Acceso a todos los archivos» para ver también carátulas y listas `.m3u`; solo lee, nunca escribe ni borra.
 - Cada vez que abres la app mira si has añadido o quitado canciones y solo lee lo nuevo.
 - Otros navegadores (Firefox, Safari) no pueden leer carpetas: ahí la música se copia dentro del navegador.
+- **Synology (móvil):** la app lee la carpeta por WebDAV con un usuario del NAS, sin pasar por Jellyfin. En el PC basta con elegir la unidad de red.
+
+## Sincronizar PC y móvil
+
+Me gusta, playlists y carpetas propias, ediciones, carátulas y fotos de internet y estadísticas se guardan en `Music-datos.json`, junto a `Albumes` y `Playlists`. El PC y el móvil leen y escriben ese archivo, así que tienen que apuntar a la misma carpeta. Las descargas, la caché y el estilo son de cada dispositivo.
 
 ## Estructura
 

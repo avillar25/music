@@ -316,6 +316,28 @@ public class NasPlugin extends Plugin {
         call.resolve(o);
     }
 
+    /** Guarda un archivo pequeño en el NAS (Music-datos.json, para sincronizar PC y móvil) */
+    @PluginMethod
+    public void put(PluginCall call) {
+        final Cfg k = cfg(call);
+        final String rel = call.getString("rel", "");
+        final String data = call.getString("data", "");
+        pool.execute(() -> {
+            try {
+                byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+                Request req = new Request.Builder().url(k.base + enc(k.root + rel)).header("Authorization", k.auth)
+                        .put(RequestBody.create(bytes, MediaType.parse("application/json; charset=utf-8"))).build();
+                try (Response r = http.newCall(req).execute()) {
+                    if (r.code() == 401 || r.code() == 403) { call.reject("Sin permiso de escritura en el NAS (el usuario necesita lectura y escritura)"); return; }
+                    if (!r.isSuccessful()) { call.reject("El NAS respondió con el código " + r.code()); return; }
+                }
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("No se pudo guardar en el NAS: " + e.getMessage());
+            }
+        });
+    }
+
     @PluginMethod
     public void removeOffline(PluginCall call) {
         final Cfg k = cfg(call);

@@ -784,10 +784,10 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
-function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); }
+function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
 
 /* =========================================================
    DE DÓNDE SE LEE LA MÚSICA
@@ -1125,6 +1125,7 @@ async function syncSource({ quiet = false, force = false } = {}) {
   catch (e) { busyHide(); toast('No puedo leer la carpeta: ' + (e.message || e)); return; }
   busyHide();
   await scanEntries(entries, { prune: true, quiet, force });
+  cloudSync({ quiet: true });
 }
 function rankImg(p) { const n = norm(stripExt(baseName(p))); const i = COVER_NAMES.indexOf(n); return i < 0 ? 99 : i; }
 
@@ -2009,11 +2010,28 @@ V.ajustes = () => {
     <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button class="theme-card ${k === cur ? 'on' : ''}" data-theme-set="${k}">
       <span class="tc-sw" style="background:${t.sw}"></span><b>${t.name}</b><small>${t.desc}</small>${k === cur ? `<span class="tc-ok">En uso</span>` : ''}</button>`).join('')}</div>
     <p class="muted" style="font-size:13px">El estilo se guarda en cada dispositivo. «Color del disco» cambia de colores con cada canción que suena.</p>
+    <h2>Sincronizar PC y móvil</h2>
+    ${syncPanel()}
     <h2>Más</h2>
     <a class="panel" href="#/biblioteca" style="display:flex;align-items:center;gap:12px">${ic('lib')}<div><b>Biblioteca</b><div class="muted" style="font-size:13px">Tu carpeta de música, carátulas y fotos de artistas</div></div><span class="muted" style="margin-left:auto">›</span></a>
     <a class="panel" href="#/estadisticas" style="display:flex;align-items:center;gap:12px">${ic('chart')}<div><b>Estadísticas</b><div class="muted" style="font-size:13px">Lo que más escuchas</div></div><span class="muted" style="margin-left:auto">›</span></a>
     <p class="muted" style="font-size:13px">Music ${esc(APP_VERSION)}</p>`;
 };
+function syncPanel() {
+  const i = S.syncInfo || {};
+  if (!syncAvailable()) return `<div class="panel"><p class="muted" style="margin:0;font-size:14px">Se sincroniza cuando la música se lee de una carpeta del PC (por ejemplo la unidad de red del Synology) o del Synology por WebDAV en el móvil. Me gusta, playlists, carpetas, ediciones, carátulas, fotos y estadísticas se guardan en <b>${SYNC_FILE}</b>, junto a Albumes y Playlists.</p></div>`;
+  const when = i.at ? new Date(i.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  const err = i.err && i.err !== 'perm' && (!i.at || (i.errAt || 0) > i.at) ? i.err : null;
+  return `<div class="panel">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px"><b>${err ? 'Error al sincronizar' : i.err === 'perm' ? 'Falta permiso para guardar' : when ? 'Sincronizado' : 'Sin sincronizar todavía'}</b>
+        <div class="muted" style="font-size:13px">${err ? esc(err) : i.err === 'perm' ? 'La app puede leer la carpeta pero no escribir en ella. Pulsa «Dar permiso».' : when ? 'Última vez: ' + esc(when) : 'Se hace solo al abrir la app y tras cada cambio'}</div></div>
+      ${store.id === 'folder' && i.err === 'perm' ? `<button class="btn" data-act="syncPerm">Dar permiso</button>` : ''}
+      <button class="btn ghost" data-act="syncNow">${syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
+    </div>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">Archivo: <b>${esc(i.rel || syncRel())}</b> en ${store.id === 'nas' ? 'el Synology' : 'tu carpeta'}. Se comparten me gusta, playlists y carpetas tuyas, ediciones, carátulas y fotos elegidas de internet, y estadísticas. Las descargas, la caché y el estilo son de cada dispositivo.</p>
+  </div>`;
+}
 function notFound() { return '<div class="empty">No encuentro esto. Puede que lo hayas borrado.</div>'; }
 
 /* =========================================================
@@ -2093,6 +2111,8 @@ document.addEventListener('click', async e => {
   else if (act === 'newPl') openNewPl(null, null, el.dataset.folder || null);
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
+  else if (act === 'syncNow') { el.textContent = 'Sincronizando…'; cloudSync({ manual: true }); }
+  else if (act === 'syncPerm') { try { await STORES.folder.root.requestPermission({ mode: 'readwrite' }); } catch {} cloudSync({ manual: true }); }
   else if (act === 'toggleCoverFile') { S.writeCoverFile = el.checked; save('writeCoverFile'); return; }
   else if (act === 'webArtists') fetchArtistPhotos();
   else if (act === 'pickFolder') {
@@ -2754,7 +2774,7 @@ async function toJpeg(file) {
 }
 async function setAlbumWebCover(a, url, manual) {
   const { key, blob } = await storeWebImage('web:', a.id, url);
-  S.webCovers = { ...S.webCovers, [a.id]: { key, manual: !!manual } }; delete S.webMiss[a.id]; save('webCovers'); save('webMiss');
+  S.webCovers = { ...S.webCovers, [a.id]: { key, manual: !!manual, url } }; delete S.webMiss[a.id]; save('webCovers'); save('webMiss');
   await writeAlbumCoverFile(a, blob, manual);
 }
 let webBusy = false;
@@ -2794,12 +2814,12 @@ async function fetchArtistPhotos() {
     for (const a of todo) {
       i++; $('#busyT').textContent = `Buscando fotos de artistas… ${i}/${todo.length}`; $('#busyS').textContent = a.name; $('#busyP').style.width = (i / todo.length * 100) + '%'; $('#busyN').textContent = `${found} encontradas`;
       const c = (await searchArtistPhotos(a.name)).find(x => norm(x.title) === a.id);
-      if (c) { const { key } = await storeWebImage('art:', a.id, c.url); S.artistWeb = { ...S.artistWeb, [a.id]: key }; found++; }
-      if (i % 15 === 0) { save('artistWeb'); await loadLibrary(); }
+      if (c) { const { key } = await storeWebImage('art:', a.id, c.url); S.artistUrl = { ...S.artistUrl, [a.id]: c.url }; S.artistWeb = { ...S.artistWeb, [a.id]: key }; found++; }
+      if (i % 15 === 0) { save('artistUrl'); save('artistWeb'); await loadLibrary(); }
       await sleep(200);
     }
   } finally {
-    save('artistWeb'); busyHide(); webBusy = false;
+    save('artistUrl'); save('artistWeb'); busyHide(); webBusy = false;
     await loadLibrary(); route.keepScroll = true; route();
     toast(`Fotos de artistas: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}` + (todo.length - found ? `, ${todo.length - found} sin encontrar` : ''));
   }
@@ -2822,7 +2842,7 @@ function openImagePicker(kind, id) {
     await DB.put('covers', key, blob); coverURL.delete(key); colorCache.delete(key);
     let wrote = false;
     if (isAlbum) { S.webCovers = { ...S.webCovers, [id]: { key, manual: true } }; delete S.webMiss[id]; save('webCovers'); save('webMiss'); if (store.id === 'folder') { const t = L.tracks.get(obj.tracks[0]); wrote = await writeImageFile(realDir(t, t.albumDir || t.dir), 'cover.jpg', blob, true); } }
-    else { S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); const d = artistDir(obj); if (d) wrote = await writeImageFile(d, 'folder.jpg', blob, true); }
+    else { const u = { ...S.artistUrl }; delete u[id]; S.artistUrl = u; save('artistUrl'); S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); const d = artistDir(obj); if (d) wrote = await writeImageFile(d, 'folder.jpg', blob, true); }
     closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
     toast(wrote ? `Imagen guardada (también como ${isAlbum ? 'cover.jpg' : 'folder.jpg'} en su carpeta)` : 'Imagen guardada');
   };
@@ -2838,7 +2858,7 @@ function openImagePicker(kind, id) {
     const b = e.target.closest('[data-cand]'); if (!b) return; e.stopPropagation();
     const r = results[+b.dataset.cand]; b.style.opacity = .5;
     if (isAlbum) await setAlbumWebCover(obj, r.url, true);
-    else { const { key } = await storeWebImage('art:', id, r.url); S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); }
+    else { const { key } = await storeWebImage('art:', id, r.url); S.artistUrl = { ...S.artistUrl, [id]: r.url }; save('artistUrl'); S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); }
     closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
     toast(isAlbum ? 'Carátula cambiada' : 'Foto cambiada');
   };
@@ -2852,12 +2872,160 @@ function openImagePicker(kind, id) {
     }
     if (b.dataset.sh === 'remove') {
       if (isAlbum) { const w = { ...S.webCovers }; delete w[id]; S.webCovers = w; save('webCovers'); }
-      else { const w = { ...S.artistWeb }; delete w[id]; S.artistWeb = w; save('artistWeb'); }
+      else { const w = { ...S.artistWeb }; delete w[id]; S.artistWeb = w; const u = { ...S.artistUrl }; delete u[id]; S.artistUrl = u; save('artistUrl'); save('artistWeb'); }
       closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); toast('Quitada');
     }
   };
   $('#imgQ').onkeydown = e => { if (e.key === 'Enter') run(); };
   $('#sheet').classList.add('open'); run();
+}
+
+
+/* =========================================================
+   SINCRONIZAR PC Y MÓVIL
+   Un archivo Music-datos.json en tu carpeta de música (la que tiene Albumes y Playlists).
+   El PC lo lee/escribe por la unidad de red; el móvil por WebDAV.
+   Cada cosa (un me gusta, una playlist, una edición…) se junta por separado:
+   si la has cambiado en este dispositivo desde la última vez, gana la tuya; si no, la del archivo.
+   ========================================================= */
+const SYNC_FILE = 'Music-datos.json';
+const SYNC_KEYS = ['likes', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWeb', 'artistUrl'];
+let syncTimer = null, syncing = false, syncAgain = false;
+function syncSoon() { if (syncing) { syncAgain = true; return; } clearTimeout(syncTimer); syncTimer = setTimeout(() => cloudSync({ quiet: true }), 8000); }
+const stable = v => v === undefined ? undefined : JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);
+/* Carpeta "madre" (la que contiene Albumes y Playlists) dentro de la carpeta elegida */
+function syncRel() {
+  for (const t of L.tracks.values()) if (t.src && t.src.endsWith(t.path)) return t.src.slice(0, t.src.length - t.path.length) + SYNC_FILE;
+  return SYNC_FILE;
+}
+function syncAvailable() { return !!store && (store.id === 'folder' || store.id === 'nas') && L.tracks.size > 0; }
+async function syncRead(rel) {
+  if (store.id === 'folder') {
+    try { return await (await STORES.folder.file(rel)).text(); }
+    catch (e) { if (e?.name === 'NotFoundError') return null; throw e; }
+  }
+  try { return await (await STORES.nas.range(rel, 0, -1)).text(); }
+  catch (e) { if (/404/.test(String(e?.message || e))) return null; throw e; }
+}
+async function syncCanWrite() {
+  if (store.id === 'nas') return true;
+  try { return (await STORES.folder.root.queryPermission({ mode: 'readwrite' })) === 'granted'; } catch { return false; }
+}
+async function syncWrite(rel, text) {
+  if (store.id === 'folder') {
+    let d = STORES.folder.root; const seg = rel.split('/');
+    for (const x of seg.slice(0, -1)) d = await d.getDirectoryHandle(x);
+    const w = await (await d.getFileHandle(seg[seg.length - 1], { create: true })).createWritable(); await w.write(text); await w.close(); return;
+  }
+  const bytes = new TextEncoder().encode(text); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  await NAS.put({ ...STORES.nas.cfg(), rel, data: btoa(bin) });
+}
+/* Lo que hay en este dispositivo, cosa por cosa */
+function syncSnapshot() {
+  const c = { likes: {}, pl: {}, fol: {}, edits: {}, img: {} };
+  for (const id of S.likes) c.likes[id] = 1;
+  for (const p of S.myPl) c.pl[p.id] = p;
+  for (const f of S.myFolders) c.fol[f.id] = f;
+  for (const [id, e] of Object.entries(S.edits)) c.edits[id] = e;
+  for (const [id, w] of Object.entries(S.webCovers)) {
+    const url = w.url || (String(w.key).startsWith('url:') ? w.key.slice(4) : null);
+    c.img['al:' + id] = url ? { url, manual: !!w.manual } : { up: 1 }; // up = subida a mano (va en cover.jpg de la carpeta)
+  }
+  for (const [id, k] of Object.entries(S.artistWeb)) {
+    const url = S.artistUrl[id] || (String(k).startsWith('url:') ? k.slice(4) : null);
+    c.img['ar:' + id] = url ? { url } : { up: 1 };
+  }
+  return c;
+}
+function syncApply(c) {
+  const likeSet = new Set(Object.keys(c.likes));
+  const had = new Set(S.likes);
+  S.likes = [...Object.keys(c.likes).filter(id => !had.has(id)), ...S.likes.filter(id => likeSet.has(id))];
+  S.myPl = Object.values(c.pl).sort((a, b) => (a.created || 0) - (b.created || 0));
+  S.myFolders = Object.values(c.fol);
+  S.edits = { ...c.edits };
+  const wc = {}, aw = {}, au = {};
+  for (const [k, v] of Object.entries(c.img)) {
+    const id = k.slice(3);
+    if (k.startsWith('al:')) {
+      const cur = S.webCovers[id];
+      if (v.up) { if (cur) wc[id] = cur; continue; }
+      wc[id] = cur && (cur.url === v.url || cur.key === 'url:' + v.url) ? { ...cur, manual: !!v.manual, url: v.url } : { key: 'url:' + v.url, manual: !!v.manual, url: v.url };
+    } else {
+      const cur = S.artistWeb[id];
+      if (v.up) { if (cur) { aw[id] = cur; if (S.artistUrl[id]) au[id] = S.artistUrl[id]; } continue; }
+      aw[id] = cur && (S.artistUrl[id] === v.url || cur === 'url:' + v.url) ? cur : 'url:' + v.url; au[id] = v.url;
+    }
+  }
+  S.webCovers = wc; S.artistWeb = aw; S.artistUrl = au;
+  for (const k of SYNC_KEYS) DB.put('kv', k, S[k]).catch(() => {});
+}
+async function cloudSync({ quiet = true, manual = false } = {}) {
+  if (!syncAvailable()) { if (manual) toast('Para sincronizar, la música tiene que estar en una carpeta del PC o en el Synology'); return false; }
+  if (syncing) { syncAgain = true; return false; }
+  syncing = true; clearTimeout(syncTimer);
+  const rel = syncRel();
+  try {
+    const txt = await syncRead(rel);
+    let remote = null;
+    if (txt) { try { remote = JSON.parse(txt); } catch { throw new Error('El archivo ' + SYNC_FILE + ' está dañado'); } }
+    const R = remote?.c || {}, now = Date.now();
+    const seen = S.syncSeen || {}, local = syncSnapshot();
+    const out = {}, newSeen = {}, merged = {};
+    let changedLocal = false;
+    for (const coll of Object.keys(local)) {
+      const L0 = local[coll], R0 = R[coll] || {}, S0 = seen[coll] || {};
+      const o = out[coll] = {}, m = merged[coll] = {}, ns = newSeen[coll] = {};
+      for (const k of new Set([...Object.keys(L0), ...Object.keys(R0), ...Object.keys(S0)])) {
+        const lh = stable(L0[k]), r = R0[k];
+        if (lh !== S0[k] && !(lh === undefined && !S.syncSeen)) {
+          // cambiado aquí desde la última sincronización: gana lo de este dispositivo
+          o[k] = lh === undefined ? { del: 1, mt: now } : { v: L0[k], mt: now };
+          if (lh !== undefined) m[k] = L0[k];
+        } else if (r) {
+          o[k] = r;
+          if (!r.del) m[k] = r.v;
+          if (stable(r.del ? undefined : r.v) !== lh) changedLocal = true;
+        } else if (lh !== undefined) { o[k] = { v: L0[k], mt: now }; m[k] = L0[k]; }
+        if (m[k] !== undefined) ns[k] = stable(m[k]);
+      }
+    }
+    // Estadísticas: historial juntado (sin repetir) y reproducciones sumadas
+    const hist = new Map();
+    for (const h of [...(remote?.history || []), ...S.history]) hist.set(h[0] + '|' + h[1], h);
+    const history = [...hist.values()].sort((a, b) => a[1] - b[1]).slice(-60000);
+    const plays = remote ? { ...(remote.plays || {}) } : {};
+    if (!remote) Object.assign(plays, S.plays); else for (const [id, n] of Object.entries(S.plays)) { const d = n - (S.syncPlays[id] || 0); if (d > 0) plays[id] = (plays[id] || 0) + d; }
+    const histChanged = history.length !== S.history.length, playsChanged = stable(plays) !== stable(S.plays);
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history };
+    const needWrite = !remote || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
+    let wrote = false, noPerm = false;
+    if (needWrite) {
+      if (await syncCanWrite()) { await syncWrite(rel, JSON.stringify(data)); wrote = true; }
+      else noPerm = true;
+    }
+    if (noPerm && !remote) { S.syncInfo = { at: now, rel, err: 'perm' }; save('syncInfo'); return false; }
+    if (changedLocal) syncApply(merged);
+    S.history = history; S.plays = plays;
+    S.syncSeen = noPerm && remote ? Object.fromEntries(Object.keys(R).map(c => [c, Object.fromEntries(Object.entries(R[c]).filter(([, r]) => !r.del).map(([k, r]) => [k, stable(r.v)]))])) : newSeen;
+    S.syncPlays = noPerm ? { ...(remote.plays || {}) } : { ...plays };
+    S.syncInfo = { at: now, rel, err: noPerm ? 'perm' : null, wrote };
+    for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
+    if (changedLocal || histChanged || playsChanged) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
+    if (manual) toast(noPerm ? 'Leído, pero falta permiso para guardar en la carpeta' : 'Sincronizado');
+    else if (changedLocal && !quiet) toast('Datos actualizados desde el otro dispositivo');
+    return true;
+  } catch (e) {
+    console.warn('Sincronizar', e);
+    S.syncInfo = { ...(S.syncInfo || {}), err: String(e?.message || e), errAt: Date.now() }; save('syncInfo');
+    if (manual) toast('No he podido sincronizar: ' + (e?.message || e));
+    return false;
+  } finally {
+    syncing = false;
+    if (location.hash === '#/ajustes') { route.keepScroll = true; route(); }
+    if (syncAgain) { syncAgain = false; syncSoon(); }
+  }
 }
 
 let toastT;
@@ -2888,6 +3056,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
   // Al volver de los ajustes de Android (permiso de archivos) o a la pestaña, se vuelve a mirar la carpeta
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || importing) return;
+    if (!waitingGrant && syncAvailable() && Date.now() - (S.syncInfo?.at || 0) > 60000) cloudSync({ quiet: true });
     if (waitingGrant) { waitingGrant = false; renderBanner(); fillSourcePanel(); if ((await store.status()) === 'ok' && S.devicePath) syncSource(); else if ((await store.status()) === 'none') openPicker(''); }
   });
 })();
