@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.10.0
+- Revisar artistas (en Biblioteca): sugiere los artistas que le faltan a cada canción, sacados del título (feat., remix…) y de Deezer (artistas principales, invitados y remezcladores).
+- Cada sugerencia se aplica o se ignora por separado, o todas a la vez. En el PC se puede guardar también en el archivo MP3; si no, se guarda en la app y se sincroniza.
+- La comprobación con Deezer va en segundo plano, se puede parar y seguir otro día.
+
 ## v2.9.0
 - Móvil: reproductor del sistema con carátula, título y botones en las notificaciones y en la pantalla de bloqueo. Funciona también con los botones de los auriculares y, en móviles que lo admiten (como ColorOS de Oppo), en la cápsula junto a la cámara.
 - Móvil: la música sigue sonando con la pantalla apagada o con la app en segundo plano.
