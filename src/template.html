@@ -528,8 +528,6 @@ html[data-theme=matrix] h1.big::after{content:"_";animation:mblink 1s steps(1) i
 html[data-theme=matrix] h2,html[data-theme=matrix] .logo,html[data-theme=matrix] b,html[data-theme=matrix] .ttl{font-weight:400}
 html[data-theme=matrix] h2{color:var(--acc)}
 html[data-theme=matrix] .kicker{color:var(--acc)}
-html[data-theme=matrix] .art{filter:grayscale(1) sepia(1) hue-rotate(65deg) saturate(4) brightness(.8) contrast(1.15)}
-html[data-theme=matrix] .tc-sw{filter:none}
 html[data-theme=matrix] #side,html[data-theme=matrix] #main,html[data-theme=matrix] #queue{border-radius:2px;box-shadow:inset 0 0 0 1px #00ff4133}
 html[data-theme=matrix] .logo i{background:#000;box-shadow:0 0 0 1px var(--acc),0 0 12px #00ff4166}
 html[data-theme=matrix] .logo i svg{fill:var(--acc)}
@@ -572,7 +570,7 @@ html[data-theme=pixel] .kicker{font-size:10px;color:#29adff}
 html[data-theme=pixel] .stile b{font-size:22px}
 html[data-theme=pixel] .t1name{font-size:clamp(16px,3vw,28px)!important}
 html[data-theme=pixel] .theme-card b{font-size:10px;line-height:1.6}
-html[data-theme=pixel] .art,html[data-theme=pixel] .mosaic>span,html[data-theme=pixel] .tc-sw{image-rendering:pixelated;border-radius:0!important}
+html[data-theme=pixel] .art,html[data-theme=pixel] .mosaic>span{border-radius:0!important}
 html[data-theme=pixel] .card .art,html[data-theme=pixel] .hero .art,html[data-theme=pixel] #np .npart{box-shadow:var(--px)!important}
 html[data-theme=pixel] #side,html[data-theme=pixel] #main,html[data-theme=pixel] #queue{border-radius:0;box-shadow:inset 0 0 0 4px #29366f}
 html[data-theme=pixel] .logo i{border-radius:0;background:var(--acc);box-shadow:var(--px)}
@@ -1292,22 +1290,9 @@ async function cover(key) {
   coverURL.set(key, p); return p;
 }
 /* Pinta las portadas pendientes tras cada render */
-/* Pixel art: versión de 32x32 de la carátula, que se ve en cuadraditos */
-const pixCache = new Map();
-function pixelURL(key, u) {
-  if (pixCache.has(key)) return pixCache.get(key);
-  const pr = new Promise(res => {
-    const img = new Image(); img.onload = () => {
-      try { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(img, 0, 0, 32, 32); res(cv.toDataURL('image/png')); }
-      catch { res(u); }
-    }; img.onerror = () => res(u); img.src = u;
-  });
-  pixCache.set(key, pr); return pr;
-}
 function hydrateArt(root = document) {
   root.querySelectorAll('[data-cover]').forEach(async el => {
-    let u = await cover(el.dataset.cover); const key = el.dataset.cover; el.removeAttribute('data-cover');
-    if (u && curTheme() === 'pixel') u = await pixelURL(key, u);
+    const u = await cover(el.dataset.cover); el.removeAttribute('data-cover');
     if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.remove('ph'); if (el.classList.contains('keep')) { el.querySelectorAll(':scope > svg').forEach(x => x.remove()); } else el.innerHTML = ''; }
   });
 }

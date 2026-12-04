@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.2.1
+- Los estilos ya no tocan las carátulas: en Terminal y Pixel art se ven con sus colores y resolución originales.
+
 ## v2.2.0
 - Dos estilos nuevos en Ajustes:
   - Terminal: negro y verde tipo Matrix, letra de terminal, cursor parpadeante y carátulas en verde.
