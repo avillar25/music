@@ -1,5 +1,9 @@
 # Cambios
 
+## v1.9.2
+- Opus y Ogg: ahora se leen sus etiquetas (título, artista, álbum, nº de pista y disco, año, género) y la carátula que llevan dentro. Antes salían sin número de pista y se iban al principio del álbum.
+- Al abrir la app se vuelven a leer una vez los Opus/Ogg.
+
 ## v1.9.1
 - Arreglado el orden de las pistas en los álbumes:
   - FLAC: ahora se leen el nº de disco, el artista del álbum y el año (antes se mezclaban los discos).

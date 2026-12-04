@@ -666,6 +666,41 @@ async function flacComments(file) {
   } catch {}
   return null;
 }
+/* Opus / Ogg Vorbis: la librería no los lee, así que se leen aquí los comentarios (y la carátula si va dentro) */
+async function oggComments(file) {
+  try {
+    const buf = new Uint8Array(await file.slice(0, Math.min(file.size, 12 * 1048576)).arrayBuffer());
+    const packets = []; let cur = [], off = 0;
+    while (off + 27 <= buf.length && packets.length < 2) {
+      if (buf[off] !== 0x4f || buf[off + 1] !== 0x67 || buf[off + 2] !== 0x67 || buf[off + 3] !== 0x53) return null; // "OggS"
+      const ns = buf[off + 26]; let p = off + 27 + ns, total = 0;
+      for (let i = 0; i < ns; i++) total += buf[off + 27 + i];
+      for (let i = 0; i < ns && packets.length < 2; i++) {
+        const l = buf[off + 27 + i]; cur.push(buf.subarray(p, p + l)); p += l;
+        if (l < 255) { const len = cur.reduce((a, c) => a + c.length, 0), pk = new Uint8Array(len); let o = 0; for (const c of cur) { pk.set(c, o); o += c.length; } packets.push(pk); cur = []; }
+      }
+      off += 27 + ns + total;
+    }
+    const pk = packets[1]; if (!pk) return null;
+    const str = (a, b) => String.fromCharCode(...pk.subarray(a, b));
+    let p = str(0, 8) === 'OpusTags' ? 8 : (pk[0] === 3 && str(1, 7) === 'vorbis') ? 7 : -1; if (p < 0) return null;
+    const d = new DataView(pk.buffer, pk.byteOffset, pk.byteLength), dec = new TextDecoder(), out = {};
+    p += 4 + d.getUint32(p, true); const cnt = d.getUint32(p, true); p += 4;
+    for (let i = 0; i < cnt && p + 4 <= pk.length; i++) {
+      const l = d.getUint32(p, true); p += 4; const sv = dec.decode(pk.subarray(p, p + l)); p += l;
+      const k = sv.indexOf('='); if (k > 0) { const key = sv.slice(0, k).toUpperCase(); if (!(key in out)) out[key] = sv.slice(k + 1); }
+    }
+    if (out.METADATA_BLOCK_PICTURE) { // bloque de imagen tipo FLAC en base64
+      try {
+        const b = Uint8Array.from(atob(out.METADATA_BLOCK_PICTURE), c => c.charCodeAt(0)), v = new DataView(b.buffer); let q = 4;
+        const ml = v.getUint32(q); q += 4; const mime = String.fromCharCode(...b.subarray(q, q + ml)); q += ml;
+        const dl = v.getUint32(q); q += 4 + dl + 16; const len = v.getUint32(q); q += 4;
+        out.picture = { format: mime || 'image/jpeg', data: b.subarray(q, q + len) };
+      } catch {}
+    }
+    return out;
+  } catch { return null; }
+}
 /* Nº de pista / disco a partir del nombre del archivo o de la carpeta (si faltan en las etiquetas) */
 function numsFromName(fname) {
   let m = fname.match(/^\s*(\d{1,2})[-.](\d{1,3})(?=\D)/); if (m) return { disc: +m[1], track: +m[2] };
@@ -703,7 +738,7 @@ function probeDuration(file) {
 
 let importing = false;
 const sigOf = x => (x.size || 0) + ':' + (x.mtime || 0);
-const SCAN_V = 3; // subir para volver a leer (una vez) las canciones que se quedaron sin carátula
+const SCAN_V = 4; // subir para volver a leer (una vez) las canciones que se quedaron sin carátula
 function busyShow(t, sub = '') { $('#busy').classList.add('show'); $('#busyT').textContent = t; $('#busyS').textContent = sub; $('#busyP').style.width = '0%'; $('#busyN').textContent = ''; }
 function busyHide() { $('#busy').classList.remove('show'); }
 
@@ -722,7 +757,7 @@ async function scanEntries(items, { copy = false, prune = false, quiet = false, 
     if (copy) { try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch {} }
     const existing = await DB.all('tracks');
     const bySrc = new Map(); for (const t of existing.values()) bySrc.set(t.src || t.path, t);
-    const todo = copy || force ? audio : audio.filter(x => { const t = bySrc.get(x.rel); return !t || t.sig !== sigOf(x) || ((t.scanV || 1) < SCAN_V && (!t.picKey || /\.(flac|m4a|m4b|mp4|aac|alac)$/i.test(x.rel))); });
+    const todo = copy || force ? audio : audio.filter(x => { const t = bySrc.get(x.rel); return !t || t.sig !== sigOf(x) || ((t.scanV || 1) < SCAN_V && (!t.picKey || /\.(flac|m4a|m4b|mp4|aac|alac|opus|ogg|oga)$/i.test(x.rel))); });
     let removed = 0;
     if (prune) {
       const present = new Set(audio.map(x => x.rel));
@@ -796,13 +831,14 @@ async function importTrack(x, coverDone, copy) {
   const parts = c.inner;
   const fname = stripExt(parts[parts.length - 1]);
   const tags = await readTags(file);
-  if (/\.flac$/i.test(rel)) {
-    const vc = await flacComments(file);
+  if (/\.(flac|opus|ogg|oga)$/i.test(rel)) {
+    const vc = /\.flac$/i.test(rel) ? await flacComments(file) : await oggComments(file);
     if (vc) {
       tags.title = vc.TITLE || tags.title; tags.artist = vc.ARTIST || tags.artist; tags.album = vc.ALBUM || tags.album;
       tags.albumArtist = vc.ALBUMARTIST || vc['ALBUM ARTIST'] || vc.ALBUM_ARTIST || tags.albumArtist;
       tags.track = vc.TRACKNUMBER || vc.TRACK || tags.track; tags.disc = vc.DISCNUMBER || vc.DISC || tags.disc;
       tags.year = vc.DATE || vc.YEAR || vc.ORIGINALDATE || tags.year; tags.genre = vc.GENRE || tags.genre;
+      if (vc.picture && !tags.picture) tags.picture = vc.picture;
     }
   }
   let title = tags.title, artist = tags.artist, albumArtist = tags.albumArtist, album = tags.album, group = null;
@@ -828,7 +864,7 @@ async function importTrack(x, coverDone, copy) {
     if (!coverDone.has(picKey)) {
       coverDone.add(picKey);
       const p = tags.picture;
-      await DB.put('covers', picKey, new Blob([new Uint8Array(p.data)], { type: p.format || 'image/jpeg' }));
+      await DB.put('covers', picKey, new Blob([p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data)], { type: p.format || 'image/jpeg' }));
     }
   }
   const duration = await probeDuration(x.url || file);
