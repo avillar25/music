@@ -11,6 +11,11 @@ for block in re.split(r"^## ", (root / "CHANGELOG.md").read_text(encoding="utf-8
     head, _, body = block.partition("\n")
     m = re.match(r"v?([\d.]+)\s*(?:—|-)?\s*(.*)", head.strip())
     if m: log.append({"v": "v" + m.group(1), "date": m.group(2).strip(), "text": body.strip()})
+import base64
+def font(path):
+    return "data:font/woff2;base64," + base64.b64encode((root / path).read_bytes()).decode()
+t = t.replace("__FONT_PIXEL__", font("src/fonts/pixel.woff2"))
+t = t.replace("__FONT_TERM__", font("src/fonts/terminal.woff2"))
 t = t.replace("__APP_VERSION__", "v" + version)
 t = t.replace("__CHANGELOG__", json.dumps(log, ensure_ascii=False).replace("</", "<\\/"))
 (root / "www").mkdir(exist_ok=True)

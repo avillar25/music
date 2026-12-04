@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.2.0
+- Dos estilos nuevos en Ajustes:
+  - Terminal: negro y verde tipo Matrix, letra de terminal, cursor parpadeante y carátulas en verde.
+  - Pixel art: colores de videojuego de 8 bits, letra pixelada y carátulas en cuadraditos.
+
 ## v2.1.0
 - Nuevo botón Ajustes (en el menú del PC y como ruedecita arriba a la derecha en el móvil).
 - Cinco estilos para elegir al momento: Neón, Clásico, Claro, Color del disco (se tiñe con la carátula que suena) y Casete retro.

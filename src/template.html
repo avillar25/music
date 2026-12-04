@@ -511,6 +511,99 @@ html[data-theme=disco] #np .npbg{opacity:1}
 html[data-theme=disco] .nav a.on .ic,html[data-theme=disco] .tr.playing .ttl{color:var(--acc)}
 html[data-theme=disco] body,html[data-theme=disco] #side,html[data-theme=disco] #main,html[data-theme=disco] #player{transition:background-color .6s}
 @media (max-width:860px){html[data-theme=disco] #player{background:color-mix(in srgb,var(--acc) 22%,var(--panel2))}}
+
+/* =================== Tipografías incluidas =================== */
+@font-face{font-family:'MPixel';src:url(__FONT_PIXEL__) format('woff2');font-display:swap}
+@font-face{font-family:'MTerm';src:url(__FONT_TERM__) format('woff2');font-display:swap}
+
+/* =================== Terminal (Matrix) =================== */
+html[data-theme=matrix]{--bg:#000;--panel:#020a02;--panel2:#061406;--hover:#0b260b;--line:#0f3d0f;--text:#b8ffb8;--mute:#38d15c;--dim:#1f7a33;--acc:#00ff41;--acc2:#00ff41;--r:2px}
+html[data-theme=matrix],html[data-theme=matrix] body,html[data-theme=matrix] button,html[data-theme=matrix] input{font-family:'MTerm',ui-monospace,Consolas,monospace}
+html[data-theme=matrix] body{font-size:18px;text-shadow:0 0 4px #00ff4140}
+html[data-theme=matrix] body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;background:repeating-linear-gradient(0deg,transparent 0 2px,#00ff410b 2px 3px)}
+html[data-theme=matrix] h1.big{font-weight:400;color:var(--acc);text-shadow:0 0 14px #00ff41aa;letter-spacing:0}
+html[data-theme=matrix] h1.big::before{content:"> "}
+html[data-theme=matrix] h1.big::after{content:"_";animation:mblink 1s steps(1) infinite}
+@keyframes mblink{50%{opacity:0}}
+html[data-theme=matrix] h2,html[data-theme=matrix] .logo,html[data-theme=matrix] b,html[data-theme=matrix] .ttl{font-weight:400}
+html[data-theme=matrix] h2{color:var(--acc)}
+html[data-theme=matrix] .kicker{color:var(--acc)}
+html[data-theme=matrix] .art{filter:grayscale(1) sepia(1) hue-rotate(65deg) saturate(4) brightness(.8) contrast(1.15)}
+html[data-theme=matrix] .tc-sw{filter:none}
+html[data-theme=matrix] #side,html[data-theme=matrix] #main,html[data-theme=matrix] #queue{border-radius:2px;box-shadow:inset 0 0 0 1px #00ff4133}
+html[data-theme=matrix] .logo i{background:#000;box-shadow:0 0 0 1px var(--acc),0 0 12px #00ff4166}
+html[data-theme=matrix] .logo i svg{fill:var(--acc)}
+html[data-theme=matrix] .nav a.on{background:#00ff4115;color:var(--acc)}
+html[data-theme=matrix] .nav a.on .ic{color:var(--acc)}
+html[data-theme=matrix] .bigplay,html[data-theme=matrix] .card .fab,html[data-theme=matrix] .playbtn{background:#000;color:var(--acc);border-radius:2px;box-shadow:0 0 0 1px var(--acc),0 0 16px #00ff4166}
+html[data-theme=matrix] .bigplay:hover{background:#00ff4122}
+html[data-theme=matrix] .btn,html[data-theme=matrix] .chip.on,html[data-theme=matrix] .mgchip.on{background:var(--acc);color:#000;border-radius:2px;text-shadow:none}
+html[data-theme=matrix] .btn.ghost{background:transparent;color:var(--acc);border-color:var(--acc)}
+html[data-theme=matrix] .chip{border-radius:2px;background:#061406;box-shadow:inset 0 0 0 1px #0f3d0f}
+html[data-theme=matrix] .card .art,html[data-theme=matrix] .hero .art,html[data-theme=matrix] .tr .art{border-radius:2px}
+html[data-theme=matrix] .tr.playing .ttl,html[data-theme=matrix] .tr.playing .n span{color:#fff;text-shadow:0 0 8px var(--acc)}
+html[data-theme=matrix] .like.on{color:var(--acc)!important}
+html[data-theme=matrix] #toast{background:#000;color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 16px #00ff4155;border-radius:2px}
+html[data-theme=matrix] #menu,html[data-theme=matrix] #busy,html[data-theme=matrix] #sheet .box{background:#020a02;box-shadow:0 0 0 1px #00ff4166;border-radius:2px}
+html[data-theme=matrix] input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--acc) var(--p),#0f3d0f var(--p))}
+html[data-theme=matrix] .progress i,html[data-theme=matrix] .mini-prog i{background:var(--acc)}
+html[data-theme=matrix] .stile.big{background:#002a0b;box-shadow:0 0 0 1px var(--acc)}
+html[data-theme=matrix] .top1{background:#031203;box-shadow:inset 0 0 0 1px #00ff4133}
+html[data-theme=matrix] #heroBg{opacity:.45}
+html[data-theme=matrix] #player{background:#000;box-shadow:0 -1px 0 #00ff4133}
+html[data-theme=matrix] .az{background:#000c;box-shadow:inset 0 0 0 1px #00ff4133}
+html[data-theme=matrix] .az button:hover:not([disabled]){background:var(--acc);color:#000}
+html[data-theme=matrix] .theme-card.on{border-color:var(--acc)}
+html[data-theme=matrix] .tc-ok{background:var(--acc);color:#000}
+@media (max-width:860px){html[data-theme=matrix] #player{background:#031203;box-shadow:0 0 0 1px #00ff4166}html[data-theme=matrix] #player .playbtn{background:none;box-shadow:none}html[data-theme=matrix] #tabs{background:#000}html[data-theme=matrix] #tabs a.on{color:var(--acc)}}
+
+/* =================== Pixel art (8 bits) =================== */
+html[data-theme=pixel]{--bg:#0f1730;--panel:#1d2b53;--panel2:#2a3a6e;--hover:#3a4a85;--line:#000;--text:#fff1e8;--mute:#c2c3c7;--dim:#83769c;--acc:#ff004d;--acc2:#ffec27;--r:0px;--px:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000}
+html[data-theme=pixel],html[data-theme=pixel] body,html[data-theme=pixel] button,html[data-theme=pixel] input{font-family:'MTerm',ui-monospace,monospace}
+html[data-theme=pixel] body{font-size:19px}
+html[data-theme=pixel] :is(h1.big,h2,.logo,.kicker,.chip,.btn,.card b,.tl-head,.stile b,.t1name,.disc-h,.tc-ok,.theme-card b){font-family:'MPixel',monospace;font-weight:400;letter-spacing:0}
+html[data-theme=pixel] h1.big{font-size:clamp(20px,3.6vw,40px);line-height:1.25;color:var(--acc2);text-shadow:4px 4px 0 #000}
+html[data-theme=pixel] h2{font-size:15px;line-height:1.5}
+html[data-theme=pixel] h2 a{font-size:9px;white-space:nowrap}
+html[data-theme=pixel] .logo{font-size:15px}
+html[data-theme=pixel] .card b{font-size:10px;line-height:1.7;margin-top:12px}
+html[data-theme=pixel] .chip,html[data-theme=pixel] .btn{font-size:10px}
+html[data-theme=pixel] .kicker{font-size:10px;color:#29adff}
+html[data-theme=pixel] .stile b{font-size:22px}
+html[data-theme=pixel] .t1name{font-size:clamp(16px,3vw,28px)!important}
+html[data-theme=pixel] .theme-card b{font-size:10px;line-height:1.6}
+html[data-theme=pixel] .art,html[data-theme=pixel] .mosaic>span,html[data-theme=pixel] .tc-sw{image-rendering:pixelated;border-radius:0!important}
+html[data-theme=pixel] .card .art,html[data-theme=pixel] .hero .art,html[data-theme=pixel] #np .npart{box-shadow:var(--px)!important}
+html[data-theme=pixel] #side,html[data-theme=pixel] #main,html[data-theme=pixel] #queue{border-radius:0;box-shadow:inset 0 0 0 4px #29366f}
+html[data-theme=pixel] .logo i{border-radius:0;background:var(--acc);box-shadow:var(--px)}
+html[data-theme=pixel] .nav a{border-radius:0}
+html[data-theme=pixel] .nav a.on{background:var(--acc);color:#fff}
+html[data-theme=pixel] .nav a.on .ic{color:#fff}
+html[data-theme=pixel] .bigplay,html[data-theme=pixel] .card .fab,html[data-theme=pixel] .playbtn{border-radius:0;background:var(--acc);color:#fff;box-shadow:var(--px),inset -4px -4px 0 #a3002f}
+html[data-theme=pixel] .bigplay:hover{transform:translate(0,-2px)}
+html[data-theme=pixel] .btn,html[data-theme=pixel] .chip{border-radius:0;box-shadow:var(--px)}
+html[data-theme=pixel] .btn{background:var(--acc2);color:#000}
+html[data-theme=pixel] .btn.ghost{background:var(--panel2);color:var(--text);border:0}
+html[data-theme=pixel] .chip.on,html[data-theme=pixel] .mgchip.on{background:var(--acc2);color:#000}
+html[data-theme=pixel] .tr{border-radius:0}
+html[data-theme=pixel] .tr.playing{background:#7e2553}
+html[data-theme=pixel] .tr.playing .ttl,html[data-theme=pixel] .tr.playing .n span{color:var(--acc2)}
+html[data-theme=pixel] .like.on{color:var(--acc)!important}
+html[data-theme=pixel] #toast{background:var(--acc2);color:#000;border-radius:0;box-shadow:var(--px);font-family:'MPixel',monospace;font-size:10px;line-height:1.6}
+html[data-theme=pixel] #menu,html[data-theme=pixel] #busy,html[data-theme=pixel] #sheet .box,html[data-theme=pixel] .panel,html[data-theme=pixel] .stile,html[data-theme=pixel] .top1,html[data-theme=pixel] .theme-card,html[data-theme=pixel] .bio{border-radius:0;box-shadow:var(--px)}
+html[data-theme=pixel] input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:0;background:linear-gradient(90deg,var(--acc2) var(--p),#000 var(--p))}
+html[data-theme=pixel] input[type=range]::-webkit-slider-thumb{border-radius:0;width:12px;height:12px;margin-top:-3px;opacity:1;background:#fff1e8}
+html[data-theme=pixel] .progress,html[data-theme=pixel] .progress i,html[data-theme=pixel] .mini-prog i{border-radius:0;background:var(--acc2)}
+html[data-theme=pixel] .stile.big{background:#7e2553}
+html[data-theme=pixel] .top1{background:var(--panel2)}
+html[data-theme=pixel] .top1 .art{border-radius:0}
+html[data-theme=pixel] #player{background:var(--panel);box-shadow:0 -4px 0 #000}
+html[data-theme=pixel] .az{border-radius:0;background:var(--panel);box-shadow:var(--px)}
+html[data-theme=pixel] .az button{font-family:'MPixel',monospace;font-size:8px;border-radius:0}
+html[data-theme=pixel] .az button:hover:not([disabled]){background:var(--acc2);color:#000}
+html[data-theme=pixel] .theme-card.on{border-color:var(--acc2)}
+html[data-theme=pixel] .tc-ok{background:var(--acc2);color:#000;border-radius:0;font-size:8px}
+@media (max-width:860px){html[data-theme=pixel] #player{border-radius:0;background:var(--panel2);box-shadow:var(--px)}html[data-theme=pixel] #player .playbtn{background:none;box-shadow:none;color:var(--acc2)}html[data-theme=pixel] #tabs{background:var(--bg)}html[data-theme=pixel] #tabs a.on{color:var(--acc2)}html[data-theme=pixel] #gear{border-radius:0;box-shadow:var(--px)}}
 </style>
 </head>
 <body class="empty-player">
@@ -623,6 +716,8 @@ const THEMES = {
   clasico: { name: 'Clásico', desc: 'Oscuro con naranja', meta: '#0b0b0d', hero: '#2a2a31', sw: 'linear-gradient(135deg,#0b0b0d 55%,#ff6a3d 55%)' },
   claro:   { name: 'Claro', desc: 'Blanco limpio, acento rojo', meta: '#f2f2f7', hero: '#d9d9e0', sw: 'linear-gradient(135deg,#ffffff 55%,#fa2d48 55%)' },
   disco:   { name: 'Color del disco', desc: 'Se tiñe con la carátula', meta: '#0b0b0d', hero: '#2a2a31', sw: 'linear-gradient(135deg,#1f3d6b,#7a2f8a 50%,#e0803a)' },
+  matrix:  { name: 'Terminal', desc: 'Negro y verde, tipo Matrix', meta: '#000000', hero: '#003b10', sw: 'repeating-linear-gradient(0deg,#000 0 5px,#00ff4133 5px 6px),linear-gradient(135deg,#000 55%,#00ff41 55%)' },
+  pixel:   { name: 'Pixel art', desc: 'Videojuego de 8 bits', meta: '#0f1730', hero: '#7e2553', sw: 'linear-gradient(135deg,#1d2b53 40%,#ff004d 40% 65%,#ffec27 65%)' },
   retro:   { name: 'Casete retro', desc: 'Papel, bordes y máquina', meta: '#e9e0cc', hero: '#d8ccb0', sw: 'linear-gradient(135deg,#efe7d6 50%,#e8452c 50% 75%,#f6d743 75%)' },
 };
 const curTheme = () => THEMES[document.documentElement.dataset.theme] ? document.documentElement.dataset.theme : 'neon';
@@ -1197,9 +1292,22 @@ async function cover(key) {
   coverURL.set(key, p); return p;
 }
 /* Pinta las portadas pendientes tras cada render */
+/* Pixel art: versión de 32x32 de la carátula, que se ve en cuadraditos */
+const pixCache = new Map();
+function pixelURL(key, u) {
+  if (pixCache.has(key)) return pixCache.get(key);
+  const pr = new Promise(res => {
+    const img = new Image(); img.onload = () => {
+      try { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(img, 0, 0, 32, 32); res(cv.toDataURL('image/png')); }
+      catch { res(u); }
+    }; img.onerror = () => res(u); img.src = u;
+  });
+  pixCache.set(key, pr); return pr;
+}
 function hydrateArt(root = document) {
   root.querySelectorAll('[data-cover]').forEach(async el => {
-    const u = await cover(el.dataset.cover); el.removeAttribute('data-cover');
+    let u = await cover(el.dataset.cover); const key = el.dataset.cover; el.removeAttribute('data-cover');
+    if (u && curTheme() === 'pixel') u = await pixelURL(key, u);
     if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.remove('ph'); if (el.classList.contains('keep')) { el.querySelectorAll(':scope > svg').forEach(x => x.remove()); } else el.innerHTML = ''; }
   });
 }
@@ -1707,7 +1815,7 @@ V.artista = (q, id) => {
 };
 V.megusta = () => {
   const ids = S.likes.filter(x => L.tracks.has(x));
-  $('#heroBg').style.setProperty('--hero', curTheme() === 'neon' ? '#7a1652' : curTheme() === 'claro' ? '#f6c1c9' : curTheme() === 'retro' ? '#f0b9a8' : '#7a2f1c');
+  $('#heroBg').style.setProperty('--hero', ({ neon: '#7a1652', claro: '#f6c1c9', retro: '#f0b9a8', matrix: '#004d14', pixel: '#7e2553' })[curTheme()] || '#7a2f1c');
   return `<div class="hero"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
     ${ids.length ? actionsBar('likes') + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
 };
