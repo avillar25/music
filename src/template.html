@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="neon">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0d">
+<meta name="theme-color" content="#0b0719">
+<script>try{var t=localStorage.getItem("music-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <title>Music</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff6a3d'/%3E%3Cpath d='M20 44V22l26-6v22' stroke='%23111' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='44' r='6' fill='%23111'/%3E%3Ccircle cx='42' cy='38' r='6' fill='%23111'/%3E%3C/svg%3E">
 <style>
@@ -351,6 +352,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   .tr .like,.tr .more{opacity:1}
   .tr .like:not(.on){display:none}
   .tr.has-num .n{display:block}
+  .tr.has-num,.tl.noalbum .tr.has-num{grid-template-columns:26px minmax(0,1fr) 34px 30px;gap:8px}
   .top-res{grid-template-columns:1fr}
   #player{left:8px;right:8px;bottom:calc(var(--tabs) + var(--safe-b) + 4px);height:58px;border-radius:9px;background:#2a2a31;grid-template-columns:minmax(0,1fr) auto;padding:0 8px;gap:8px;overflow:hidden;box-shadow:0 6px 20px #0008}
   #player .p-mid .seek,#player .p-right,#player .ctrls .hide-m{display:none}
@@ -370,6 +372,65 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   .m-hide{display:none}
 }
 body.empty-player{--player:0px}body.empty-player #player{display:none}
+
+/* =================== Estilo NEÓN (por defecto) =================== */
+html[data-theme=neon]{--bg:#0b0719;--panel:#130d29;--panel2:#1c1439;--hover:#271c4d;--line:#33285e;--text:#f6eeff;--mute:#a99bd1;--dim:#7466a3;--acc:#ff3ea5;--acc2:#3de2ff;--glow-p:0 0 18px #ff3ea555;--glow-c:0 0 22px #3de2ff77}
+html[data-theme=neon] ::-webkit-scrollbar-thumb{background:#3a2f63;border-color:var(--bg)}
+html[data-theme=neon] #side,html[data-theme=neon] #main,html[data-theme=neon] #queue{box-shadow:inset 0 0 0 1px #ff3ea51a}
+html[data-theme=neon] .logo i{background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:var(--glow-p)}
+html[data-theme=neon] .nav a.on{background:linear-gradient(90deg,#ff3ea522,transparent);color:#fff}
+html[data-theme=neon] .nav a.on .ic{color:var(--acc);filter:drop-shadow(0 0 6px #ff3ea5aa)}
+html[data-theme=neon] .kicker{color:var(--acc2);opacity:1}
+html[data-theme=neon] h1.big{color:#fff;text-shadow:0 0 22px #ff3ea566,0 0 2px #ff3ea5}
+html[data-theme=neon] .hero .art{box-shadow:0 0 0 2px #ff3ea5,0 0 34px #ff3ea555,0 18px 40px #000a}
+html[data-theme=neon] .hero.round .art{box-shadow:0 0 0 2px var(--acc2),0 0 34px #3de2ff55}
+html[data-theme=neon] .bigplay{background:var(--acc2);color:#0b0719;box-shadow:var(--glow-c)}
+html[data-theme=neon] .bigplay:hover{background:#7cefff}
+html[data-theme=neon] .card .fab{background:var(--acc2);color:#0b0719;box-shadow:var(--glow-c)}
+html[data-theme=neon] .card:hover{background:var(--panel2);box-shadow:inset 0 0 0 1px #ff3ea533}
+html[data-theme=neon] .card .art{box-shadow:0 6px 20px #0008}
+html[data-theme=neon] .card:hover .art{box-shadow:0 0 0 1px #ff3ea566,0 0 18px #ff3ea533}
+html[data-theme=neon] .tr.playing .ttl,html[data-theme=neon] .tr.playing .n span{color:var(--acc2);text-shadow:0 0 10px #3de2ff88}
+html[data-theme=neon] .tr:hover{background:var(--hover)}
+html[data-theme=neon] .chip{background:var(--panel2);box-shadow:inset 0 0 0 1px #ffffff12}
+html[data-theme=neon] .chip.on{background:var(--acc);color:#fff;box-shadow:var(--glow-p)}
+html[data-theme=neon] .mgchip.on{background:var(--acc);color:#fff}
+html[data-theme=neon] .btn{background:var(--acc);color:#fff;box-shadow:var(--glow-p)}
+html[data-theme=neon] .btn.ghost{background:transparent;color:var(--text);border-color:#ff3ea566;box-shadow:none}
+html[data-theme=neon] .btn.danger{background:transparent;box-shadow:none}
+html[data-theme=neon] .playbtn{background:var(--acc2);color:#0b0719;box-shadow:var(--glow-c)}
+html[data-theme=neon] #player{background:linear-gradient(0deg,#0b0719,#110a24);box-shadow:0 -1px 0 #ff3ea533}
+html[data-theme=neon] input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--acc2) var(--p),#3a2f63 var(--p))}
+html[data-theme=neon] input[type=range]:hover::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--acc) var(--p),#3a2f63 var(--p))}
+html[data-theme=neon] input[type=range]::-moz-range-progress{background:var(--acc2)}
+html[data-theme=neon] .like.on{color:var(--acc)!important;filter:drop-shadow(0 0 6px #ff3ea5aa)}
+html[data-theme=neon] .ctrls .iconbtn.on{color:var(--acc2)}
+html[data-theme=neon] .ctrls .iconbtn.on::after{background:var(--acc2)}
+html[data-theme=neon] #menu,html[data-theme=neon] #busy{background:#21184a;box-shadow:0 0 0 1px #ff3ea533,0 16px 40px #000c}
+html[data-theme=neon] #toast{background:var(--acc2);color:#0b0719;box-shadow:var(--glow-c)}
+html[data-theme=neon] .progress i,html[data-theme=neon] .mini-prog i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+html[data-theme=neon] .az{background:#130d29dd;box-shadow:inset 0 0 0 1px #ff3ea522}
+html[data-theme=neon] .az button:hover:not([disabled]){background:var(--acc);color:#fff}
+html[data-theme=neon] .stile{box-shadow:inset 0 0 0 1px #ffffff0f}
+html[data-theme=neon] .stile.big{background:linear-gradient(135deg,#ff3ea5,#6a2bd8);box-shadow:var(--glow-p)}
+html[data-theme=neon] .top1{background:linear-gradient(135deg,#2a1b55,#160f2e);box-shadow:inset 0 0 0 1px #3de2ff33}
+html[data-theme=neon] .top1.mini>.ic{color:var(--acc2)}
+html[data-theme=neon] .disc-h,html[data-theme=neon] .paths .ic,html[data-theme=neon] .fbadge svg{color:var(--acc2);fill:var(--acc2)}
+html[data-theme=neon] #sheet .box{background:#1a1238;box-shadow:0 0 0 1px #ff3ea533,0 0 40px #ff3ea522}
+html[data-theme=neon] .have.yes{color:var(--acc2);border-color:#3de2ff55}
+html[data-theme=neon] .search input{background:var(--panel2);box-shadow:inset 0 0 0 1px #ff3ea522}
+html[data-theme=neon] .search input:focus{border-color:var(--acc);box-shadow:var(--glow-p)}
+@media (max-width:860px){
+  html[data-theme=neon] #player{background:#231a4a;box-shadow:0 0 0 1px #ff3ea544,0 6px 24px #000a}
+  html[data-theme=neon] #player .playbtn{background:none;color:var(--acc2);box-shadow:none}
+  html[data-theme=neon] #tabs{background:linear-gradient(0deg,#0b0719 60%,#0b0719e6)}
+  html[data-theme=neon] #tabs a.on{color:var(--acc);text-shadow:0 0 10px #ff3ea588}
+  html[data-theme=neon] #main{box-shadow:none}
+}
+.themes{display:flex;gap:10px;flex-wrap:wrap}
+.themes button{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-weight:650}
+.themes button.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.themes i{width:34px;height:22px;border-radius:6px;display:block}
 </style>
 </head>
 <body class="empty-player">
@@ -475,6 +536,12 @@ const ic = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n]}</
 /* =========================================================
    Base de datos local (IndexedDB)
    ========================================================= */
+const heroDef = () => document.documentElement.dataset.theme === 'neon' ? '#3a1670' : '#2a2a31';
+function setTheme(t) {
+  document.documentElement.dataset.theme = t; S.theme = t; save('theme');
+  try { localStorage.setItem('music-theme', t); } catch {}
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'neon' ? '#0b0719' : '#0b0b0d');
+}
 const DB = {
   db: null,
   open() {
@@ -508,7 +575,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [] };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon' };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); }
@@ -1060,7 +1127,7 @@ function playlistArt(p, cls = '') {
 }
 async function setHero(key) {
   const c = key ? await dominant(key) : null;
-  $('#heroBg').style.setProperty('--hero', c || '#2a2a31');
+  $('#heroBg').style.setProperty('--hero', c || heroDef());
 }
 
 /* =========================================================
@@ -1230,7 +1297,7 @@ function renderNP() {
     </div>
     <div id="npQueue">${queueHTML()}</div>`;
   hydrateArt($('#npIn'));
-  dominant(t.cover).then(c => $('#np').style.setProperty('--hero', c || '#2a2a31'));
+  dominant(t.cover).then(c => $('#np').style.setProperty('--hero', c || heroDef()));
   bindSeek($('#npSeek')); renderTime();
 }
 function ctxLabel(ctx) {
@@ -1463,7 +1530,7 @@ V.playlists = () => {
     <div class="grid">
       <div class="card" data-act="newPl"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></div><b>Nueva playlist</b><small>Créala y añade canciones</small></div>
       <div class="card" data-act="newFolder"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h7l2 2h9v12H3zm8 4v3H8v2h3v3h2v-3h3v-2h-3V9z"/></svg></div><b>Nueva carpeta</b><small>Para ordenar tus playlists</small></div>
-      <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:#ff6a3d;--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${plural(liked.length, 'canción', 'canciones')}</small></div>
+      <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${plural(liked.length, 'canción', 'canciones')}</small></div>
       ${myTopFolders.map(folderCard).join('')}${myTopPl.map(playlistCard).join('')}</div>
     ${folder.length || topFolders.length ? `<h2>De tu carpeta Playlists</h2><div class="grid">${topFolders.map(folderCard).join('')}${folder.map(playlistCard).join('')}</div>` : ''}`;
 };
@@ -1533,8 +1600,8 @@ V.artista = (q, id) => {
 };
 V.megusta = () => {
   const ids = S.likes.filter(x => L.tracks.has(x));
-  $('#heroBg').style.setProperty('--hero', '#7a2f1c');
-  return `<div class="hero"><div class="art ph" style="--c1:#ff6a3d;--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
+  $('#heroBg').style.setProperty('--hero', document.documentElement.dataset.theme === 'neon' ? '#7a1652' : '#7a2f1c');
+  return `<div class="hero"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
     ${ids.length ? actionsBar('likes') + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
 };
 /* =========================================================
@@ -1606,7 +1673,7 @@ function searchResults() {
       <div class="card" data-go="#/albumes"><div class="art ph" style="--c1:#e8115b;--c2:#7a0a30">${ic('album')}</div><b>Álbumes</b><small>${L.albums.size}</small></div>
       <div class="card" data-go="#/playlists"><div class="art ph" style="--c1:#1e3264;--c2:#0b1530">${ic('playlist')}</div><b>Playlists</b><small>${L.playlists.size}</small></div>
       <div class="card" data-go="#/artistas"><div class="art ph" style="--c1:#8d67ab;--c2:#3b2152">${ic('artist')}</div><b>Artistas</b><small>${L.artists.size}</small></div>
-      <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:#ff6a3d;--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${S.likes.length}</small></div>
+      <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${S.likes.length}</small></div>
       <div class="card" data-go="#/estadisticas"><div class="art ph" style="--c1:#1db98a;--c2:#0b3d30">${ic('chart')}</div><b>Tus estadísticas</b><small>Lo que más escuchas</small></div></div>
       ${(() => { const gl = genreList().slice(0, 30); return gl.length ? `<h2>Radios por género</h2><div class="chips">${gl.map(g => `<button class="chip radiochip" data-genre="${esc(g.name)}">${ic('radio')}${esc(g.name)} <span class="muted">${g.n}</span></button>`).join('')}</div>` : ''; })()}`;
   }
@@ -1629,6 +1696,9 @@ V.biblioteca = () => {
   const guessed = [...L.tracks.values()].filter(t => !/^(albumes|albums|album|discos|playlists|playlist|listas)/i.test(norm(t.path))).length;
   setTimeout(updateEstimate, 0);
   return `<h1 class="big">Biblioteca</h1>
+    <div class="panel"><h3>Estilo</h3><div class="themes">
+      <button data-theme-set="neon" class="${(S.theme || 'neon') === 'neon' ? 'on' : ''}"><i style="background:linear-gradient(135deg,#0b0719 40%,#ff3ea5 40% 70%,#3de2ff 70%)"></i>Neón</button>
+      <button data-theme-set="clasico" class="${S.theme === 'clasico' ? 'on' : ''}"><i style="background:linear-gradient(135deg,#0b0b0d 55%,#ff6a3d 55%)"></i>Clásico</button></div></div>
     <div class="panel"><h3>Tu carpeta de música</h3>${sourcePanel()}<p class="muted" style="font-size:13px;margin:12px 0 0">Carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p></div>
     <div class="panel"><h3>Tu biblioteca</h3><div class="stats">
       <div class="stat"><b>${L.tracks.size}</b><span>canciones</span></div>
@@ -1693,7 +1763,7 @@ function route() {
   const [path, qs] = h.split('?'); const [name, ...rest] = path.split('/');
   const fn = V[name] || V.inicio; const q = new URLSearchParams(qs || '');
   lists.clear();
-  if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', '#2a2a31');
+  if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
   renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView();
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
@@ -1710,12 +1780,13 @@ function bindView() {
    Eventos
    ========================================================= */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
+  const el = e.target.closest('[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
+  if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); route.keepScroll = true; route(); return; }
   if (el.dataset.radio) return playArtistRadio(L.artists.get(el.dataset.radio));
   if (el.dataset.genre) return playGenreRadio(el.dataset.genre);
   if (el.dataset.plmenu) return openPlMenu(el.dataset.plmenu, el);
@@ -2472,6 +2543,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 (async () => {
   try { await DB.open(); } catch (e) { $('#view').innerHTML = '<div class="empty">Este navegador no permite guardar datos (¿modo incógnito?).</div>'; return; }
   await loadState();
+  if (S.theme && S.theme !== document.documentElement.dataset.theme) setTheme(S.theme);
   if (!STORES[S.source]?.supported) S.source = defaultSource();
   store = STORES[S.source];
   audio.volume = S.volume ?? 1;

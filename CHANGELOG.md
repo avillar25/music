@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.0.0
+- Nuevo estilo Neón: noche morada con rosa y cian, brillos en carátulas, botones y la canción que suena.
+- Biblioteca → Estilo: elige Neón o Clásico (el de antes) cuando quieras.
+- Móvil: en los álbumes ya no se cortan los títulos de las canciones.
+
 ## v1.9.2
 - Opus y Ogg: ahora se leen sus etiquetas (título, artista, álbum, nº de pista y disco, año, género) y la carátula que llevan dentro. Antes salían sin número de pista y se iban al principio del álbum.
 - Al abrir la app se vuelven a leer una vez los Opus/Ogg.
