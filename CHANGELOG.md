@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.8.0
+- Portadas de canciones de playlists: busca en Deezer y Apple Music las de las canciones que no tienen carátula propia ni están en un álbum de tu biblioteca. Botón en cada playlist («Buscar portadas») y en Biblioteca.
+- Las canciones del mismo álbum se buscan una sola vez, y las portadas encontradas se sincronizan entre el PC y el móvil.
+
 ## v2.7.0
 - Móvil: se quita «Carpeta del móvil» y el permiso de acceso a todos los archivos, para que Play Protect no la marque como peligrosa. La música se lee del Synology; las descargas y la caché siguen funcionando igual.
 

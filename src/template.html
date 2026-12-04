@@ -797,7 +797,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1322,6 +1322,8 @@ async function loadLibrary() {
   }
   // Canciones sin carátula propia: la de su álbum (también si están en una playlist)
   for (const t of L.tracks.values()) if (!t.cover || S.webCovers[t.albumKey]?.manual) { const a = L.albums.get(t.albumKey); if (a?.cover) t.cover = a.cover; }
+  // Canciones de playlists sin carátula: la encontrada en internet
+  for (const t of L.tracks.values()) if (!t.cover && S.trackWeb[t.id]) t.cover = S.trackWeb[t.id].key;
   for (const p of L.playlists.values()) {
     if (p.folder) p.tracks.sort((x, y) => L.tracks.get(x).path.localeCompare(L.tracks.get(y).path, 'es', { numeric: true }));
     p.duration = p.tracks.reduce((s, id) => s + (L.tracks.get(id)?.duration || 0), 0);
@@ -1869,7 +1871,8 @@ V.playlist = (q, id) => {
   return `<div class="hero">${playlistArt(p)}<div class="txt"><div class="kicker">${p.mine ? 'Tu playlist' : 'Playlist'}${p.parent && L.folders.has(p.parent) ? ` · <a href="#/carpeta/${enc(p.parent)}" style="text-decoration:underline">${esc(L.folders.get(p.parent).title)}</a>` : ''}</div><h1 class="big">${esc(p.title)}</h1>
     <div class="meta">${arts.length ? artistLinks(arts) + (arts.length >= 4 ? ' y más' : '') + ' · ' : ''}${plural(p.tracks.length, 'canción', 'canciones')}, ${fmtLong(p.duration)}</div></div></div>
     ${(() => { const mg = q.get('mg') === '1', ctx = 'playlist:' + p.id + (mg ? '|mg' : ''), ids = mg ? p.tracks.filter(isLiked) : p.tracks;
-      return actionsBar(ctx, dlButton('playlist:' + p.id) + (p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '') + likedChip(p.tracks, q, '#/playlist/' + enc(p.id)))
+      const noCov = tracksWithoutCover(p.tracks).length;
+      return actionsBar(ctx, dlButton('playlist:' + p.id) + (noCov ? `<button class="chip" data-act="plCovers" data-pl="${esc(p.id)}" title="Busca en Deezer y Apple Music">${ic('search')}Buscar portadas (${noCov})</button>` : '') + (p.mine ? `<button class="iconbtn" data-plmenu="${esc(p.id)}" title="Opciones" style="width:44px;height:44px">${ic('more')}</button>` : '') + likedChip(p.tracks, q, '#/playlist/' + enc(p.id)))
         + (ids.length ? trackList(ids, { ctx }) : `<div class="empty">${mg ? 'Ninguna canción de esta playlist está en Me gusta.' : 'Esta playlist está vacía.<br>Añade canciones con el botón ⋯ de cualquier canción → «Añadir a playlist».'}</div>`); })()}`;
 };
 V.artista = (q, id) => {
@@ -2012,7 +2015,7 @@ V.biblioteca = () => {
       if (!L.albums.size) return '';
       return `<div class="panel"><h3>Carátulas y fotos de internet</h3>
         <p class="muted" style="margin-top:0">Busca en Deezer y Apple Music las carátulas que faltan y las fotos de los artistas. Si alguna no es la correcta, en cada álbum o artista tienes el botón ${'<svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg>'.replace('class="ic"','class="ic" style="display:inline;width:16px;height:16px;vertical-align:-3px"')} para elegirla a mano.</p>
-        <div class="src-btns"><button class="btn" data-act="webCovers" ${nc.length ? '' : 'disabled style="opacity:.5"'}>Buscar carátulas que faltan (${nc.length})</button><button class="btn ghost" data-act="webArtists" ${na ? '' : 'disabled style="opacity:.5"'}>Buscar fotos de artistas (${na})</button></div>
+        <div class="src-btns"><button class="btn" data-act="webCovers" ${nc.length ? '' : 'disabled style="opacity:.5"'}>Buscar carátulas que faltan (${nc.length})</button><button class="btn ghost" data-act="webArtists" ${na ? '' : 'disabled style="opacity:.5"'}>Buscar fotos de artistas (${na})</button>${(() => { const nt = tracksWithoutCover().length; return `<button class="btn ghost" data-act="trackCovers" ${nt ? '' : 'disabled style="opacity:.5"'}>Buscar portadas de canciones de playlists (${nt})</button>`; })()}</div>
         ${store.id === 'folder' ? `<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px"><input type="checkbox" data-act="toggleCoverFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también la carátula como cover.jpg en la carpeta de cada álbum (para que la vean Jellyfin y el móvil)</label>` : ''}
         ${nw ? `<p class="muted" style="font-size:13px;margin:12px 0 0">${plural(nw, 'álbum usa', 'álbumes usan')} carátula de internet.</p>` : ''}
         ${nc.length ? `<h4 style="margin:16px 0 8px">${plural(nc.length, 'álbum sin carátula', 'álbumes sin carátula')}</h4><div class="chips">${nc.slice(0, 60).map(a => `<a class="chip" href="#/album/${enc(a.id)}">${esc(a.title)} · ${esc(a.artists[0])}${S.webMiss[a.id] ? ' ·  no encontrada' : ''}</a>`).join('')}</div>` : ''}
@@ -2195,6 +2198,8 @@ document.addEventListener('click', async e => {
   else if (act === 'newPl') openNewPl(null, null, el.dataset.folder || null);
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
+  else if (act === 'trackCovers') fetchTrackCovers(null, true);
+  else if (act === 'plCovers') { const p = L.playlists.get(el.dataset.pl); if (p) fetchTrackCovers(p.tracks, true); }
   else if (act === 'updCheck') checkUpdate({ manual: true });
   else if (act === 'updInstall') installUpdate();
   else if (act === 'updHide') { sessionStorage.setItem('music-updhide', UP.tag); renderUpd(); }
@@ -2891,6 +2896,50 @@ async function fetchMissingCovers() {
     toast(`Carátulas: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}` + (miss ? `, ${miss} sin encontrar (puedes elegirlas a mano en cada álbum)` : ''));
   }
 }
+/* Portadas de canciones de playlists que no tienen (ni propia ni de un álbum de tu biblioteca) */
+function tracksWithoutCover(ids) { return (ids || [...L.tracks.keys()]).map(id => L.tracks.get(id)).filter(t => t && t.section !== 'album' && !t.cover); }
+async function searchTrackCover(t) {
+  const artist = t.artists[0] === 'Artista desconocido' ? '' : t.artists[0];
+  const ok = (title, art) => { const m = albumMatch({ title, artist: art }, t.title, artist); return m >= 0.8; };
+  try {
+    const d = await jsonp('https://api.deezer.com/search/track?output=jsonp&limit=10&q=' + enc((artist ? artist + ' ' : '') + t.title));
+    const x = (d.data || []).find(x => x.album?.cover_xl && !/\/cover\/\//.test(x.album.cover_xl) && ok(x.title, x.artist?.name || ''));
+    if (x) return x.album.cover_xl;
+  } catch {}
+  try {
+    await appleWait();
+    const d = await jsonp('https://itunes.apple.com/search?entity=song&limit=10&country=ES&term=' + enc((artist ? artist + ' ' : '') + t.title));
+    const x = (d.results || []).find(x => x.artworkUrl100 && ok(x.trackName || '', x.artistName || ''));
+    if (x) return x.artworkUrl100.replace(/\/\d+x\d+bb\./, '/1000x1000bb.');
+  } catch {}
+  return null;
+}
+async function fetchTrackCovers(ids, retryMissed = false) {
+  if (webBusy) return toast('Ya estoy buscando');
+  const todo = tracksWithoutCover(ids).filter(t => retryMissed || !S.trackMiss[t.id]);
+  if (!todo.length) return toast(tracksWithoutCover(ids).length ? 'Ya busqué estas y no encontré su portada' : 'Todas las canciones tienen portada');
+  // las de un mismo álbum se buscan una sola vez
+  const groups = new Map();
+  for (const t of todo) { const g = t.album ? norm(t.artists[0]) + '|' + norm(t.album) : 'tr|' + t.id; (groups.get(g) || groups.set(g, []).get(g)).push(t); }
+  webBusy = true; let found = 0, miss = 0, i = 0;
+  busyShow('Buscando portadas de canciones…');
+  try {
+    for (const [g, ts] of groups) {
+      i++; $('#busyT').textContent = `Buscando portadas… ${i}/${groups.size}`; $('#busyS').textContent = ts[0].title + ' · ' + ts[0].artists[0]; $('#busyP').style.width = (i / groups.size * 100) + '%';
+      $('#busyN').textContent = `${found} encontradas` + (miss ? ` · ${miss} sin encontrar` : '');
+      let url = null;
+      for (const t of ts.slice(0, 3)) { url = await searchTrackCover(t); if (url) break; }
+      if (url) { const { key } = await storeWebImage('tw:', g, url); for (const t of ts) { S.trackWeb[t.id] = { key, url }; delete S.trackMiss[t.id]; } found += ts.length; }
+      else { for (const t of ts) S.trackMiss[t.id] = Date.now(); miss += ts.length; }
+      if (i % 10 === 0) { S.trackWeb = { ...S.trackWeb }; save('trackWeb'); save('trackMiss'); await loadLibrary(); }
+      await sleep(200);
+    }
+  } finally {
+    S.trackWeb = { ...S.trackWeb }; save('trackWeb'); save('trackMiss'); busyHide(); webBusy = false;
+    await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
+    toast(`Portadas de canciones: ${found} ${found === 1 ? 'encontrada' : 'encontradas'}` + (miss ? `, ${miss} sin encontrar` : ''));
+  }
+}
 async function fetchArtistPhotos() {
   if (webBusy) return toast('Ya estoy buscando');
   const todo = [...L.artists.values()].filter(a => !S.artistPics[a.id] && !S.artistWeb[a.id] && a.name !== 'Artista desconocido');
@@ -2976,7 +3025,7 @@ function openImagePicker(kind, id) {
    si la has cambiado en este dispositivo desde la última vez, gana la tuya; si no, la del archivo.
    ========================================================= */
 const SYNC_FILE = 'Music-datos.json';
-const SYNC_KEYS = ['likes', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWeb', 'artistUrl'];
+const SYNC_KEYS = ['likes', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWeb', 'artistUrl', 'trackWeb'];
 let syncTimer = null, syncing = false, syncAgain = false;
 function syncSoon() { if (syncing) { syncAgain = true; return; } clearTimeout(syncTimer); syncTimer = setTimeout(() => cloudSync({ quiet: true }), 8000); }
 const stable = v => v === undefined ? undefined : JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);
@@ -3023,6 +3072,7 @@ function syncSnapshot() {
     const url = S.artistUrl[id] || (String(k).startsWith('url:') ? k.slice(4) : null);
     c.img['ar:' + id] = url ? { url } : { up: 1 };
   }
+  for (const [id, w] of Object.entries(S.trackWeb)) if (w.url) c.img['tr:' + id] = { url: w.url };
   return c;
 }
 function syncApply(c) {
@@ -3032,9 +3082,10 @@ function syncApply(c) {
   S.myPl = Object.values(c.pl).sort((a, b) => (a.created || 0) - (b.created || 0));
   S.myFolders = Object.values(c.fol);
   S.edits = { ...c.edits };
-  const wc = {}, aw = {}, au = {};
+  const wc = {}, aw = {}, au = {}, tw = {};
   for (const [k, v] of Object.entries(c.img)) {
     const id = k.slice(3);
+    if (k.startsWith('tr:')) { const cur = S.trackWeb[id]; tw[id] = cur && cur.url === v.url ? cur : { key: 'url:' + v.url, url: v.url }; continue; }
     if (k.startsWith('al:')) {
       const cur = S.webCovers[id];
       if (v.up) { if (cur) wc[id] = cur; continue; }
@@ -3045,7 +3096,7 @@ function syncApply(c) {
       aw[id] = cur && (S.artistUrl[id] === v.url || cur === 'url:' + v.url) ? cur : 'url:' + v.url; au[id] = v.url;
     }
   }
-  S.webCovers = wc; S.artistWeb = aw; S.artistUrl = au;
+  S.webCovers = wc; S.artistWeb = aw; S.artistUrl = au; S.trackWeb = tw;
   for (const k of SYNC_KEYS) DB.put('kv', k, S[k]).catch(() => {});
 }
 async function cloudSync({ quiet = true, manual = false } = {}) {
