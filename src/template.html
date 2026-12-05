@@ -203,6 +203,11 @@ body:has(#np.open) #updBar{display:none}
 .ar-new{color:var(--acc);font-weight:650}
 .ar-btns{display:flex;gap:6px}
 @media (max-width:600px){.ar-item{grid-template-columns:44px minmax(0,1fr)}.ar-btns{grid-column:1/-1;justify-content:flex-end}}
+.pager-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.pager-head h2{margin-bottom:8px}
+.pager{display:flex;align-items:center;gap:6px}
+.pager .iconbtn{width:38px;height:38px;font-size:24px;line-height:1;border:1px solid var(--line,#ffffff22);border-radius:50%}
+.pg-info{font-size:13px;min-width:72px;text-align:center}
 .lib-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .lib-links .panel{display:flex;align-items:center;gap:12px;margin:0;min-width:0}
 .lib-links .panel>div{min-width:0}.lib-links .panel .muted{font-size:13px}.lib-links .panel>span{margin-left:auto}
@@ -1922,22 +1927,21 @@ V.artista = (q, id) => {
   const a = L.artists.get(id); if (!a) return notFound();
   setHero(a.cover);
   const songs = artistSongs(a);
-  const popular = songs.slice().sort((x, y) => (S.plays[y] || 0) - (S.plays[x] || 0)).slice(0, 5);
   const albums = [...a.albums].map(x => L.albums.get(x)).sort((x, y) => (y.year || '').localeCompare(x.year || ''));
   const appears = [...a.appears].map(x => L.albums.get(x));
   const pls = [...a.playlists].map(x => L.playlists.get(x));
-  const showAll = q.get('todas') === '1';
   const mg = q.get('mg') === '1', actx = 'artist:' + a.id + (mg ? '|mg' : '');
   const list = mg ? songs.filter(isLiked) : songs;
-  const allQ = new URLSearchParams(q); if (showAll) allQ.delete('todas'); else allQ.set('todas', '1');
   return `<div class="hero round">${artHTML(a.cover, a.name, '', 'artist', a.name[0]?.toUpperCase())}<div class="txt"><div class="kicker">Artista</div><h1 class="big">${esc(a.name)}</h1>
     <div class="meta">${[albums.length && plural(albums.length, 'álbum', 'álbumes'), plural(songs.length, 'canción', 'canciones'), pls.length && 'en ' + plural(pls.length, 'playlist', 'playlists')].filter(Boolean).join(' · ')}</div></div></div>
     ${actionsBar(actx, `<button class="chip radiochip" data-radio="${esc(a.id)}" title="Mezcla de ${esc(a.name)} con artistas parecidos de tu biblioteca">${ic('radio')}Radio</button><button class="iconbtn" data-imgpick="artist:${esc(a.id)}" title="Cambiar foto" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg></button>` + likedChip(songs, q, '#/artista/' + enc(a.id)))}
-    ${mg ? '' : `<h2>Populares</h2>${trackList(popular, { ctx: 'artist:' + a.id })}`}
-    ${albums.length && !mg ? `<h2>Álbumes</h2><div class="grid">${albums.map(x => albumCard(x, [x.year, plural(x.tracks.length, 'canción', 'canciones')].filter(Boolean).join(' · '))).join('')}</div>` : ''}
     ${mg ? '' : `<div id="dzTop" data-artist="${esc(a.id)}"></div>`}
-    <h2>${mg ? 'Tus Me gusta de ' + esc(a.name) : 'Todas sus canciones'} ${list.length > 10 ? `<a href="#/artista/${enc(a.id)}${allQ.toString() ? '?' + allQ : ''}">${showAll ? 'Ver menos' : 'Ver todas (' + list.length + ')'}</a>` : ''}</h2>
-    ${trackList(showAll ? list : list.slice(0, 10), { ctx: actx })}
+    ${albums.length && !mg ? `<h2>Álbumes</h2><div class="grid">${albums.map(x => albumCard(x, [x.year, plural(x.tracks.length, 'canción', 'canciones')].filter(Boolean).join(' · '))).join('')}</div>` : ''}
+    <div class="pager-box" data-size="10" data-page="0">
+      <div class="pager-head"><h2>${mg ? 'Tus Me gusta de ' + esc(a.name) : 'Todas sus canciones'} <span class="muted" style="font-size:14px;font-weight:600">${list.length}</span></h2>
+        ${list.length > 10 ? `<div class="pager"><button class="iconbtn" data-pg="-1" title="Anterior" aria-label="Anterior">‹</button><span class="pg-info muted"></span><button class="iconbtn" data-pg="1" title="Siguiente" aria-label="Siguiente">›</button><button class="chip" data-pg="all">Ver todas</button></div>` : ''}</div>
+      ${trackList(list, { ctx: actx })}
+    </div>
     ${appears.length ? `<h2>Aparece en</h2><div class="row-scroll">${appears.map(x => albumCard(x)).join('')}</div>` : ''}
     ${pls.length ? `<h2>En tus playlists</h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}
     ${mg ? '' : `<div id="artBio" data-artist="${esc(a.id)}"></div>`}${(setTimeout(() => loadArtistExtras(a), 0), '')}`;
@@ -2185,7 +2189,7 @@ function route() {
   lists.clear();
   if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
-  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare();
+  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare(); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
   closeNP(true);
 }
@@ -3470,6 +3474,24 @@ async function applyArtists(items) {
   await loadLibrary(); route.keepScroll = true; route(); renderPlayer();
   toast(items.length === 1 ? 'Artistas cambiados' : `Artistas cambiados en ${items.length} canciones`);
 }
+
+/* Listas largas de 10 en 10 con flechas (perfil de artista) */
+function pagerApply(box) {
+  const rows = [...box.querySelectorAll('.tl > .tr')], size = +box.dataset.size || 10, all = box.classList.contains('all');
+  const pages = Math.max(1, Math.ceil(rows.length / size)); let p = Math.min(Math.max(0, +box.dataset.page || 0), pages - 1); box.dataset.page = p;
+  rows.forEach((r, i) => { r.style.display = all || (i >= p * size && i < (p + 1) * size) ? '' : 'none'; });
+  const info = box.querySelector('.pg-info'); if (info) info.textContent = all ? `${rows.length} canciones` : `${p * size + 1}–${Math.min(rows.length, (p + 1) * size)} de ${rows.length}`;
+  const [prev, next] = box.querySelectorAll('[data-pg="-1"],[data-pg="1"]');
+  if (prev) { prev.disabled = all || p === 0; prev.style.opacity = prev.disabled ? .35 : 1; }
+  if (next) { next.disabled = all || p >= pages - 1; next.style.opacity = next.disabled ? .35 : 1; }
+  const tog = box.querySelector('[data-pg="all"]'); if (tog) tog.textContent = all ? 'De 10 en 10' : 'Ver todas';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pg]'); if (!b) return; const box = b.closest('.pager-box'); if (!box) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.dataset.pg === 'all') box.classList.toggle('all'); else box.dataset.page = (+box.dataset.page || 0) + +b.dataset.pg;
+  pagerApply(box);
+}, true);
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }

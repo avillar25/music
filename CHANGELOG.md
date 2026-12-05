@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.14.0
+- Perfil de artista: «Todas sus canciones» muestra el total y va de 10 en 10 con flechas ‹ ›, o todas a la vez con «Ver todas».
+- Perfil de artista: se quita «Populares» y «Lo más popular en Deezer» pasa arriba del todo.
+
 ## v2.13.0
 - Comparar canciones (Ajustes → Sincronizar PC y móvil): muestra qué canciones ve un dispositivo y el otro no, con su carpeta, y avisa si el nombre del archivo no es válido en Windows.
 - Cada dispositivo guarda su lista de canciones en Music-canciones-pc.json / Music-canciones-movil.json, junto a Music-datos.json.
