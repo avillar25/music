@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.16.1
+- Reproductor del sistema en el móvil: ahora sí recibe la duración y la posición de la canción (la app las enviaba, pero se perdían por el camino), así que se ven el tiempo y la barra de progreso.
+- Móvil: los botones de álbumes, playlists y artistas ya no se aprietan; «Descargar» queda como icono y todo cabe en una fila.
+
 ## v2.16.0
 - Cola: arrastra las canciones (≡) para cambiar el orden, quítalas con ✕, vacía lo que queda o guarda la cola como playlist.
 - Álbumes, playlists y artistas: botones «Reproducir a continuación» y «Añadir a la cola» para la lista entera.

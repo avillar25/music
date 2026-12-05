@@ -40,9 +40,10 @@ public class MediaPlugin extends Plugin {
                 if (a == null || a.isEmpty()) MediaHub.art = null;
                 else { byte[] b = Base64.decode(a, Base64.DEFAULT); MediaHub.art = BitmapFactory.decodeByteArray(b, 0, b.length); }
             }
-            MediaHub.playing = Boolean.TRUE.equals(call.getBoolean("playing", MediaHub.playing));
-            MediaHub.pos = call.getLong("pos", MediaHub.pos);
-            MediaHub.dur = call.getLong("dur", MediaHub.dur);
+            if (call.getData().has("playing")) MediaHub.playing = call.getData().optBoolean("playing", MediaHub.playing);
+            // getLong de Capacitor no lee los números pequeños (llegan como Integer): se leen con optLong
+            if (call.getData().has("pos")) MediaHub.pos = call.getData().optLong("pos", MediaHub.pos);
+            if (call.getData().has("dur")) MediaHub.dur = call.getData().optLong("dur", MediaHub.dur);
             MediaHub.apply();
             if (!MediaHub.running) {
                 if (MediaHub.playing) ContextCompat.startForegroundService(c, new Intent(c, MediaService.class));
