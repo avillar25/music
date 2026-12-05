@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.19.0
+- Inicio: «Canciones recién agregadas» (las 6 últimas, con «Ver todas» para las 200 más recientes) y «Álbumes recién agregados», con cuándo llegaron (hoy, ayer, hace 3 días…).
+- La fecha es la del archivo en tu carpeta, no la de cuando la app lo leyó; las canciones de los álbumes recién agregados no se repiten en la lista de canciones.
+
 ## v2.18.3
 - Las duraciones se comparten entre el PC y el móvil en Music-datos.json: lo que mide un dispositivo lo recibe el otro sin tener que volver a medirlo.
 - Las canciones que no se pudieron medir se vuelven a intentar a los 3 días, en vez de darlas por perdidas.

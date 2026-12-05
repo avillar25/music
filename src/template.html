@@ -1096,6 +1096,8 @@ function probeDuration(file) {
 
 let importing = false;
 const sigOf = x => (x.size || 0) + ':' + (x.mtime || 0);
+/* Fecha en que la canción llegó a tu carpeta: la del archivo (más fiable que cuándo la leyó la app) */
+const addedAt = t => t.mtime || (+String(t.sig || '').split(':')[1] || 0) || t.added || 0;
 const SCAN_V = 4; // subir para volver a leer (una vez) las canciones que se quedaron sin carátula
 function busyShow(t, sub = '') { $('#busy').classList.add('show'); $('#busyT').textContent = t; $('#busyS').textContent = sub; $('#busyP').style.width = '0%'; $('#busyN').textContent = ''; }
 function busyHide() { $('#busy').classList.remove('show'); }
@@ -1233,7 +1235,7 @@ async function importTrack(x, coverDone, copy) {
     id: c.path, path: c.path, src: copy ? c.path : rel, sig: sigOf(x), scanV: SCAN_V, section: c.section, group, title, artist, albumArtist, album: album || '',
     track: parseInt(tags.track) || numsFromName(fname).track || 0, disc: parseInt(tags.disc) || numsFromName(fname).disc || discFromDir(dirOf(c.path)) || 1,
     year: (String(tags.year || '').match(/\d{4}/) || [''])[0], genre: tags.genre || '',
-    duration, picKey, dir: dirOf(c.path), size: file.size, added: Date.now(),
+    duration, picKey, dir: dirOf(c.path), size: file.size, mtime: x.mtime || 0, added: Date.now(),
   };
   const old = await DB.get('tracks', c.path); if (old) tr.added = old.added;
   await DB.put('tracks', c.path, tr);
@@ -1301,7 +1303,7 @@ async function loadLibrary() {
       let a = L.albums.get(t.albumKey);
       if (!a) { a = { id: t.albumKey, title: t.albumTitle || t.album || 'Sin álbum', artists: t.albumArtistMain ? [t.albumArtistMain] : t.albumArtists, year: t.year, tracks: [], cover: null, added: 0, genre: t.genre, dirs: new Set() }; L.albums.set(a.id, a); }
       a.dirs.add(t.albumDir || t.dir);
-      a.tracks.push(t.id); a.cover ||= t.cover; a.year ||= t.year; a.added = Math.max(a.added, t.added);
+      a.tracks.push(t.id); a.cover ||= t.cover; a.year ||= t.year; a.added = Math.max(a.added, addedAt(t));
       for (const n of a.artists) artistOf(n).albums.add(a.id);
       if (t.albumArtistMain) for (const n of t.albumArtists) if (!a.artists.some(x => norm(x) === norm(n))) artistOf(n).appears.add(a.id);
       for (const n of t.artists) if (!t.albumArtists.some(x => norm(x) === norm(n))) artistOf(n).appears.add(a.id);
@@ -1706,6 +1708,7 @@ function ctxLabel(ctx) {
   if (k === 'playlist') return L.playlists.get(id)?.title || 'Playlist';
   if (k === 'folder') return L.folders.get(id)?.title || 'Carpeta';
   if (k === 'radio') return 'Radio de ' + (L.artists.get(id)?.name || 'artista');
+  if (k === 'recent-songs') return 'Recién agregadas';
   if (k === 'genre') return 'Radio de ' + id;
   if (k === 'stats') return 'Tu top';
   if (k === 'artist') return L.artists.get(id)?.name || 'Artista';
@@ -1812,6 +1815,7 @@ function ctxIds(ctx) {
   if (k === 'folder') return L.folders.has(id) ? folderTracks(L.folders.get(id)) : [];
   if (k === 'artist') return artistSongs(L.artists.get(id));
   if (k === 'likes') return S.likes.filter(x => L.tracks.has(x));
+  if (k === 'recent-songs') return recentSongs();
   if (k === 'all') return sortTracks([...L.tracks.keys()]);
   if (k === 'stats') { const p = new URLSearchParams(location.hash.split('?')[1] || '').get('p') || 'mes'; return computeStats(p).songs.map(x => x[0]); }
   return [];
@@ -1855,6 +1859,7 @@ V.inicio = () => {
     return '';
   }).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 12);
   const newAlbums = [...L.albums.values()].sort((a, b) => b.added - a.added).slice(0, 12);
+  const newSongs = [...L.tracks.values()].filter(t => t.section !== 'album' || !L.albums.has(t.albumKey) || !newAlbums.some(a => a.id === t.albumKey)).sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 20).map(t => t.id);
   const pls = [...L.playlists.values()].sort((a, b) => b.added - a.added).slice(0, 12);
   const topArtists = [...L.artists.values()].map(a => [a, [...a.tracks].reduce((s, id) => s + (S.plays[id] || 0), 0) + a.albums.size * 0.1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]);
   const stm = computeStats('mes'); const sa = stm.artists[0] && L.artists.get(stm.artists[0][0]);
@@ -1863,7 +1868,8 @@ V.inicio = () => {
     ${stm.plays ? `<div class="top1 mini" data-go="#/estadisticas">${ic('chart')}<div><div class="kicker">Tu ${MESES[new Date().getMonth()]}</div><div><b>${stm.mins.toLocaleString('es')} min</b> escuchados${sa ? ` · tu nº 1: <b>${esc(sa.name)}</b>` : ''}</div></div><span class="muted" style="margin-left:auto">Ver resumen ›</span></div>` : ''}
     ${(() => { const nw = newsData().recent.filter(r => !r.have).slice(0, 12); return nw.length ? `<h2>Novedades de tus artistas <a href="#/novedades">Ver todas</a></h2><div class="row-scroll">${nw.map(r => releaseCard(r)).join('')}</div>` : ''; })()}
     ${rec.length ? `<h2>Escuchado recientemente</h2><div class="row-scroll">${rec.join('')}</div>` : ''}
-    ${newAlbums.length ? `<h2>Álbumes añadidos <a href="#/albumes">Ver todos</a></h2><div class="row-scroll">${newAlbums.map(a => albumCard(a)).join('')}</div>` : ''}
+    ${newSongs.length ? `<h2>Canciones recién agregadas <a href="#/recientes">Ver todas</a></h2>${trackList(newSongs.slice(0, 6), { ctx: 'recent-songs' })}` : ''}
+    ${newAlbums.length ? `<h2>Álbumes recién agregados <a href="#/albumes?orden=recientes">Ver todos</a></h2><div class="row-scroll">${newAlbums.map(a => albumCard(a, [a.artists.join(', '), ago(a.added)].filter(Boolean).join(' · '))).join('')}</div>` : ''}
     ${pls.length ? `<h2>Tus playlists <a href="#/playlists">Ver todas</a></h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}
     ${topArtists.length ? `<h2>Tus artistas <a href="#/artistas">Ver todos</a></h2><div class="row-scroll">${topArtists.map(artistCard).join('')}</div>` : ''}`;
 };
@@ -3910,6 +3916,11 @@ async function fillDurations(prio) {
     if (durTodo.length) setTimeout(() => fillDurations(), 500);
   }
 }
+
+/* Recién agregadas */
+const ago = ms => { if (!ms) return ''; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? 'Hoy' : d === 1 ? 'Ayer' : d < 7 ? `Hace ${d} días` : d < 30 ? `Hace ${Math.floor(d / 7)} sem.` : new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const recentSongs = () => [...L.tracks.values()].sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 200).map(t => t.id);
+V.recientes = () => { const ids = recentSongs(); return `<div class="kicker">Biblioteca</div><h1 class="big">Recién agregadas</h1><p class="muted" style="margin-top:-4px">Las últimas ${ids.length} canciones que han llegado a tu carpeta, de la más nueva a la más antigua.</p>${actionsBar('recent-songs')}${trackList(ids, { ctx: 'recent-songs' })}`; };
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
