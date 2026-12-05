@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.18.0
+- Álbumes: corazón en la esquina de la carátula según tus Me gusta: lleno si todas las canciones lo tienen, a medias si solo algunas, y nada si ninguna. Al dejar el dedo encima dice cuántas de cuántas.
+
 ## v2.17.1
 - Synology: las duraciones de canciones, álbumes y playlists se calculan solas en segundo plano leyendo solo unos pocos bytes de cada archivo (MP3, FLAC, M4A, Opus y Ogg), sin tener que reproducirlas.
 

@@ -152,6 +152,8 @@ body.q-open .az{right:350px}
 .card{padding:12px;border-radius:10px;transition:background .15s;position:relative;min-width:0;cursor:pointer}
 .card:hover{background:var(--panel2)}
 .card .art{width:100%;aspect-ratio:1;border-radius:6px;box-shadow:0 6px 20px #0006}
+.alhrt{position:absolute;top:18px;right:18px;width:28px;height:28px;border-radius:50%;background:#000a;display:grid;place-items:center;pointer-events:auto}
+.alhrt svg{width:16px;height:16px;fill:#ff3fa4}.alhrt .o{fill:none;stroke:#ff3fa4;stroke-width:2}
 .card.round .art{border-radius:50%}
 .card b{display:block;margin-top:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
@@ -1726,7 +1728,7 @@ function toggleLike(id) {
   document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('on', isLiked(id)); b.innerHTML = ic(isLiked(id) ? 'heart' : 'heartO'); });
   toast(isLiked(id) ? 'Añadida a Me gusta' : 'Quitada de Me gusta');
   autoLikesSoon();
-  if (/[?&]mg=1/.test(location.hash) || /^#\/(album|playlist|artista)\//.test(location.hash)) { route.keepScroll = true; route(); }
+  if (/[?&]mg=1/.test(location.hash) || /^#\/(album|playlist|artista)\/|^#\/(albumes|inicio)/.test(location.hash)) { route.keepScroll = true; route(); }
 }
 
 /* =========================================================
@@ -1756,8 +1758,15 @@ function trackList(ids, { ctx, num = 'index', album = true, cover = true, discs 
   }).join('');
   return `<div class="tl ${album ? '' : 'noalbum'}"><div class="tl-head"><span style="text-align:right">#</span><span>Título</span><span class="c-album">Álbum</span><span></span><span style="text-align:right">${ic('clock', 'ic')}</span><span></span></div>${rows}</div>`;
 }
+/* Corazón de valoración del álbum: lleno = todas con ♥, a medias = alguna, nada = ninguna */
+const HEART_D = 'M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z';
+function albumHeart(a) {
+  const n = a.tracks.length; if (!n) return ''; const liked = a.tracks.filter(isLiked).length; if (!liked) return '';
+  const full = liked === n;
+  return `<span class="alhrt ${full ? 'full' : 'half'}" title="${full ? 'Todas con Me gusta' : liked + ' de ' + n + ' con Me gusta'}"><svg viewBox="0 0 24 24">${full ? `<path d="${HEART_D}"/>` : `<path d="${HEART_D}" class="o"/><path d="${HEART_D}" style="clip-path:inset(0 50% 0 0)"/>`}</svg></span>`;
+}
 function albumCard(a, sub) {
-  return `<div class="card" data-go="#/album/${enc(a.id)}">${artHTML(a.cover, a.title, '', 'album')}<b>${esc(a.title)}</b><small>${esc(sub ?? [a.year, a.artists.join(', ')].filter(Boolean).join(' · '))}</small><button class="fab" data-playctx="album:${esc(a.id)}" title="Reproducir">${ic('play')}</button></div>`;
+  return `<div class="card" data-go="#/album/${enc(a.id)}">${artHTML(a.cover, a.title, '', 'album')}${albumHeart(a)}<b>${esc(a.title)}</b><small>${esc(sub ?? [a.year, a.artists.join(', ')].filter(Boolean).join(' · '))}</small><button class="fab" data-playctx="album:${esc(a.id)}" title="Reproducir">${ic('play')}</button></div>`;
 }
 function folderTracks(f, seen = new Set()) {
   const out = [];
