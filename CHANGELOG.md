@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.15.1
+- Logo nuevo: altavoz blanco soltando notas musicales sobre el rosa con halo. Cambia el icono del móvil, la pantalla de inicio, el favicon y el logo de la barra lateral.
+
 ## v2.15.0
 - Logo nuevo «Halo»: doble corchea blanca sobre rosa con círculos de luz. Cambia el icono de la app del móvil (también el adaptable de Android), la pantalla de inicio, el favicon de la web y el logo de la barra lateral.
 
