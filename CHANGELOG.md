@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.11.0
+- Sin carátula (en Biblioteca): lista de los álbumes y canciones de playlists que no tienen carátula, con un botón «Elegir» en cada uno para buscarla o subirla.
+- Se puede elegir a mano la portada de una canción suelta de una playlist (Deezer, Apple Music o imagen propia) y editar su información desde la misma lista.
+
 ## v2.10.0
 - Revisar artistas (en Biblioteca): sugiere los artistas que le faltan a cada canción, sacados del título (feat., remix…) y de Deezer (artistas principales, invitados y remezcladores).
 - Cada sugerencia se aplica o se ignora por separado, o todas a la vez. En el PC se puede guardar también en el archivo MP3; si no, se guarda en la app y se sincroniza.
