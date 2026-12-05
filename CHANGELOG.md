@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.15.0
+- Logo nuevo «Halo»: doble corchea blanca sobre rosa con círculos de luz. Cambia el icono de la app del móvil (también el adaptable de Android), la pantalla de inicio, el favicon de la web y el logo de la barra lateral.
+
 ## v2.14.2
 - Revisar artistas y Sin carátula: al tocar el nombre de una canción te lleva a su álbum (o a la playlist donde está) y la resalta.
 
