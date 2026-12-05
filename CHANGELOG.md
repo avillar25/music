@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.13.0
+- Comparar canciones (Ajustes → Sincronizar PC y móvil): muestra qué canciones ve un dispositivo y el otro no, con su carpeta, y avisa si el nombre del archivo no es válido en Windows.
+- Cada dispositivo guarda su lista de canciones en Music-canciones-pc.json / Music-canciones-movil.json, junto a Music-datos.json.
+
 ## v2.12.0
 - Las carátulas y fotos de artista se guardan también en la carpeta del Synology desde el móvil (cover.jpg y folder.jpg), igual que ya hacía el PC. Así se ven en todos los dispositivos.
 - Sin carátula: botón «Guardar en las carpetas las de este dispositivo» para pasar a las carpetas las carátulas que solo estaban guardadas en un dispositivo (las elegidas antes de la v2.5.0 o subidas a mano).

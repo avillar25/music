@@ -2160,6 +2160,7 @@ function syncPanel() {
       ${store.id === 'folder' && i.err === 'perm' ? `<button class="btn" data-act="syncPerm">Dar permiso</button>` : ''}
       <button class="btn ghost" data-act="syncNow">${syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
     </div>
+    <a class="btn ghost" href="#/comparar" style="margin-top:10px;display:inline-flex">Comparar canciones con ${OTHER === 'pc' ? 'el PC' : 'el móvil'}</a>
     <p class="muted" style="font-size:13px;margin:10px 0 0">Archivo: <b>${esc(i.rel || syncRel())}</b> en ${store.id === 'nas' ? 'el Synology' : 'tu carpeta'}. Se comparten me gusta, playlists y carpetas tuyas, ediciones, carátulas y fotos elegidas de internet, y estadísticas. Las descargas, la caché y el estilo son de cada dispositivo.</p>
   </div>`;
 }
@@ -2184,7 +2185,7 @@ function route() {
   lists.clear();
   if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
-  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView();
+  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare();
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
   closeNP(true);
 }
@@ -3184,6 +3185,33 @@ const SYNC_KEYS = ['likes', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWe
 let syncTimer = null, syncing = false, syncAgain = false;
 function syncSoon() { if (syncing) { syncAgain = true; return; } clearTimeout(syncTimer); syncTimer = setTimeout(() => cloudSync({ quiet: true }), 8000); }
 const stable = v => v === undefined ? undefined : JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);
+/* Lista de canciones de cada dispositivo (Music-canciones-pc.json / -movil.json), para comparar */
+const DEV = NATIVE ? 'movil' : 'pc', OTHER = NATIVE ? 'pc' : 'movil';
+const listRel = (rel, dev) => rel.replace(SYNC_FILE, 'Music-canciones-' + dev + '.json');
+async function writeTrackList(rel) {
+  const ids = [...L.tracks.keys()].sort(); const sig = ids.length + ':' + ids.join('|').length;
+  if (localStorage.getItem('music-listsig') === sig) return;
+  await syncWrite(listRel(rel, DEV), JSON.stringify({ dev: DEV, at: Date.now(), n: ids.length, ids }));
+  localStorage.setItem('music-listsig', sig);
+}
+V.comparar = () => `<h1 class="big">Comparar canciones</h1><div id="cmpBox" class="panel"><p class="muted" style="margin:0">Comparando con ${OTHER === 'pc' ? 'el PC' : 'el móvil'}…</p></div>`;
+async function runCompare() {
+  const box = $('#cmpBox'); if (!box) return;
+  if (!syncAvailable()) { box.innerHTML = '<p class="muted" style="margin:0">Solo funciona leyendo la música de la carpeta del PC o del Synology.</p>'; return; }
+  const rel = syncRel();
+  try { localStorage.removeItem('music-listsig'); await writeTrackList(rel); } catch {}
+  let other = null; try { const t = await syncRead(listRel(rel, OTHER)); other = t ? JSON.parse(t) : null; } catch {}
+  if (!other) { box.innerHTML = `<p class="muted" style="margin:0">Todavía no hay lista de ${OTHER === 'pc' ? 'el PC' : 'el móvil'}. Abre la app allí (versión 2.13.0 o posterior) con la música del Synology, espera a que sincronice y vuelve a entrar aquí.</p>`; return; }
+  const mine = new Set(L.tracks.keys()), theirs = new Set(other.ids);
+  const onlyMine = [...mine].filter(x => !theirs.has(x)).sort(), onlyOther = [...theirs].filter(x => !mine.has(x)).sort();
+  const bad = p => /[:?"*<>|\\]/.test(p.split('/').pop()) || p.split('/').some(seg => /[ .]$/.test(seg)) ? ' <span class="ar-new" style="font-size:12px">nombre no válido en Windows</span>' : '';
+  const sec = (title, list) => list.length ? `<h2>${title} (${list.length})</h2><div class="artrev">${list.slice(0, 300).map(p => `<div class="ar-item" style="grid-template-columns:minmax(0,1fr)"><div class="ar-txt"><b style="white-space:normal;word-break:break-all">${esc(p.split('/').pop())}${bad(p)}</b><div class="muted" style="word-break:break-all">${esc(p.split('/').slice(0, -1).join(' / '))}</div></div></div>`).join('')}</div>` : '';
+  const when = new Date(other.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  box.outerHTML = `<div class="panel"><p style="margin:0"><b>${DEV === 'pc' ? 'PC' : 'Móvil'}:</b> ${mine.size} canciones · <b>${OTHER === 'pc' ? 'PC' : 'Móvil'}:</b> ${other.n} canciones <span class="muted">(lista del ${esc(when)})</span></p>
+    ${!onlyMine.length && !onlyOther.length ? '<p class="muted" style="margin:8px 0 0">Los dos ven exactamente las mismas canciones.</p>' : `<p class="muted" style="font-size:13px;margin:8px 0 0">Lo habitual es que sean archivos cuyo nombre lleva <b>: ? " * &lt; &gt; |</b> o acaba en espacio o punto: el Synology y el móvil los ven, pero Windows no. Renómbralos (por ejemplo desde File Station) y pulsa «Buscar cambios».</p>`}</div>
+    ${sec('Solo las ve ' + (OTHER === 'pc' ? 'el PC' : 'el móvil'), onlyOther)}${sec('Solo las ve ' + (DEV === 'pc' ? 'este PC' : 'este móvil'), onlyMine)}`;
+}
+
 /* Carpeta "madre" (la que contiene Albumes y Playlists) dentro de la carpeta elegida */
 function syncRel() {
   for (const t of L.tracks.values()) if (t.src && t.src.endsWith(t.path)) return t.src.slice(0, t.src.length - t.path.length) + SYNC_FILE;
@@ -3306,6 +3334,7 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     S.syncInfo = { at: now, rel, err: noPerm ? 'perm' : null, wrote };
     for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
     if (changedLocal || histChanged || playsChanged) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
+    if (!noPerm) writeTrackList(rel).catch(() => {});
     if (manual) toast(noPerm ? 'Leído, pero falta permiso para guardar en la carpeta' : 'Sincronizado');
     else if (changedLocal && !quiet) toast('Datos actualizados desde el otro dispositivo');
     return true;
