@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.17.0
+- Reproductor del sistema en el móvil (notificaciones, bloqueo y cápsula de la cámara): botón de repetir (sin repetir → repetir lista → repetir canción) y botón para cerrar y dejar de reproducir.
+- Al deslizar la notificación del reproductor para quitarla, también se cierra la reproducción.
+
 ## v2.16.1
 - Reproductor del sistema en el móvil: ahora sí recibe la duración y la posición de la canción (la app las enviaba, pero se perdían por el camino), así que se ven el tiempo y la barra de progreso.
 - Móvil: los botones de álbumes, playlists y artistas ya no se aprietan; «Descargar» queda como icono y todo cabe en una fila.

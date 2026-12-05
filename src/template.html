@@ -1559,7 +1559,7 @@ async function sysMedia() {
   if (!MED) return;
   const t = L.tracks.get(P.cur); if (!t || !audio.getAttribute('src')) return;
   const d = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t.duration || 0);
-  const o = { playing: !audio.paused, pos: Math.round((audio.currentTime || 0) * 1000) };
+  const o = { playing: !audio.paused, pos: Math.round((audio.currentTime || 0) * 1000), repeat: S.repeat };
   if (d > 0) o.dur = Math.round(d * 1000);
   if (sysLastId !== t.id) { sysLastId = t.id; if (!o.dur) o.dur = 0; Object.assign(o, { title: t.title, artist: t.artists.join(', '), album: t.album || '', art: await sysArt(t.cover) }); if (P.cur !== t.id) return; }
   MED.update(o).catch(() => {});
@@ -1574,6 +1574,8 @@ if (MED) {
     else if (e.action === 'next') next();
     else if (e.action === 'prev') prev();
     else if (e.action === 'seek' && e.pos >= 0) audio.currentTime = e.pos / 1000;
+    else if (e.action === 'repeat') { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; save('repeat'); renderPlayer(); sysMedia(); toast({ off: 'Sin repetir', all: 'Repetir lista', one: 'Repetir canción' }[S.repeat]); }
+    else if (e.action === 'close') closePlayer();
   });
 }
 
@@ -2321,7 +2323,7 @@ document.addEventListener('click', async e => {
   else if (act === 'next') next();
   else if (act === 'prev') prev();
   else if (act === 'shuffle') { setShuffle(!S.shuffle); if ($('#np').classList.contains('open')) renderNP(); }
-  else if (act === 'repeat') { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; save('repeat'); renderPlayer(); }
+  else if (act === 'repeat') { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; save('repeat'); renderPlayer(); if (MED) sysMedia(); }
   else if (act === 'toggleQueue') { document.body.classList.toggle('q-open'); renderQueue(); renderPlayer(); }
   else if (act === 'openNP') openNP();
   else if (act === 'closePlayer') closePlayer();

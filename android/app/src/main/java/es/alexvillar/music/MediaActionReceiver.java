@@ -13,5 +13,7 @@ public class MediaActionReceiver extends BroadcastReceiver {
         else if (MediaHub.A_PAUSE.equals(a)) MediaHub.emit("pause", -1);
         else if (MediaHub.A_NEXT.equals(a)) MediaHub.emit("next", -1);
         else if (MediaHub.A_PREV.equals(a)) MediaHub.emit("prev", -1);
+        else if (MediaHub.A_REPEAT.equals(a)) MediaHub.emit("repeat", -1);
+        else if (MediaHub.A_CLOSE.equals(a)) MediaHub.emit("close", -1);
     }
 }

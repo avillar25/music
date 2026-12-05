@@ -19,7 +19,8 @@ final class MediaHub {
     static final String CHANNEL = "playback";
     static final int NOTIF_ID = 7;
     static final String A_PLAY = "es.alexvillar.music.PLAY", A_PAUSE = "es.alexvillar.music.PAUSE",
-            A_NEXT = "es.alexvillar.music.NEXT", A_PREV = "es.alexvillar.music.PREV";
+            A_NEXT = "es.alexvillar.music.NEXT", A_PREV = "es.alexvillar.music.PREV",
+            A_REPEAT = "es.alexvillar.music.REPEAT", A_CLOSE = "es.alexvillar.music.CLOSE";
 
     static MediaSessionCompat session;
     static MediaPlugin plugin;
@@ -28,6 +29,7 @@ final class MediaHub {
     static Bitmap art;
     static boolean playing = false;
     static long pos = 0, dur = 0;
+    static String repeat = "off"; // off | all | one
 
     private MediaHub() {}
 
@@ -40,7 +42,12 @@ final class MediaHub {
             @Override public void onSkipToNext() { emit("next", -1); }
             @Override public void onSkipToPrevious() { emit("prev", -1); }
             @Override public void onSeekTo(long p) { emit("seek", p); }
-            @Override public void onStop() { emit("pause", -1); }
+            @Override public void onStop() { emit("close", -1); }
+            @Override public void onSetRepeatMode(int mode) { emit("repeat", -1); }
+            @Override public void onCustomAction(String action, android.os.Bundle extras) {
+                if ("repeat".equals(action)) emit("repeat", -1);
+                else if ("close".equals(action)) emit("close", -1);
+            }
         });
         session.setActive(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -70,8 +77,15 @@ final class MediaHub {
                 .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
                         | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SEEK_TO)
                 .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, pos, playing ? 1f : 0f)
+                // Botones propios: repetir (cambia off → álbum → canción) y cerrar
+                .addCustomAction(new PlaybackStateCompat.CustomAction.Builder("repeat", repeatLabel(), repeatIcon()).build())
+                .addCustomAction(new PlaybackStateCompat.CustomAction.Builder("close", "Cerrar", R.drawable.ic_act_close).build())
                 .build());
+        session.setRepeatMode("one".equals(repeat) ? PlaybackStateCompat.REPEAT_MODE_ONE : "all".equals(repeat) ? PlaybackStateCompat.REPEAT_MODE_ALL : PlaybackStateCompat.REPEAT_MODE_NONE);
     }
+
+    static int repeatIcon() { return "one".equals(repeat) ? R.drawable.ic_act_repeat_one : "all".equals(repeat) ? R.drawable.ic_act_repeat : R.drawable.ic_act_repeat_off; }
+    static String repeatLabel() { return "one".equals(repeat) ? "Repetir canción" : "all".equals(repeat) ? "Repetir lista" : "Sin repetir"; }
 
     private static PendingIntent action(Context c, String a, int req) {
         Intent i = new Intent(c, MediaActionReceiver.class).setAction(a);
@@ -96,6 +110,9 @@ final class MediaHub {
                 .addAction(android.R.drawable.ic_media_previous, "Anterior", action(c, A_PREV, 1))
                 .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pausa" : "Reproducir", action(c, playing ? A_PAUSE : A_PLAY, 2))
                 .addAction(android.R.drawable.ic_media_next, "Siguiente", action(c, A_NEXT, 3))
+                .addAction(repeatIcon(), repeatLabel(), action(c, A_REPEAT, 4))
+                .addAction(R.drawable.ic_act_close, "Cerrar", action(c, A_CLOSE, 5))
+                .setDeleteIntent(action(c, A_CLOSE, 6))
                 .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                         .setMediaSession(session.getSessionToken())
                         .setShowActionsInCompactView(0, 1, 2));

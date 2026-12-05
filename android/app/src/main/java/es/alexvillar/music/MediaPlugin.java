@@ -32,6 +32,7 @@ public class MediaPlugin extends Plugin {
         Context c = getContext();
         try {
             MediaHub.ensure(c);
+            if (!MediaHub.session.isActive()) MediaHub.session.setActive(true);
             if (call.hasOption("title")) MediaHub.title = call.getString("title", "");
             if (call.hasOption("artist")) MediaHub.artist = call.getString("artist", "");
             if (call.hasOption("album")) MediaHub.album = call.getString("album", "");
@@ -44,6 +45,7 @@ public class MediaPlugin extends Plugin {
             // getLong de Capacitor no lee los números pequeños (llegan como Integer): se leen con optLong
             if (call.getData().has("pos")) MediaHub.pos = call.getData().optLong("pos", MediaHub.pos);
             if (call.getData().has("dur")) MediaHub.dur = call.getData().optLong("dur", MediaHub.dur);
+            if (call.getData().has("repeat")) MediaHub.repeat = call.getData().optString("repeat", MediaHub.repeat);
             MediaHub.apply();
             if (!MediaHub.running) {
                 if (MediaHub.playing) ContextCompat.startForegroundService(c, new Intent(c, MediaService.class));
@@ -64,6 +66,7 @@ public class MediaPlugin extends Plugin {
         MediaHub.running = false;
         MediaHub.playing = false;
         MediaHub.apply();
+        if (MediaHub.session != null) MediaHub.session.setActive(false); // así desaparece también de la cápsula de la cámara
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(MediaHub.NOTIF_ID);
         call.resolve();
