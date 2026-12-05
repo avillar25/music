@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.17.1
+- Synology: las duraciones de canciones, álbumes y playlists se calculan solas en segundo plano leyendo solo unos pocos bytes de cada archivo (MP3, FLAC, M4A, Opus y Ogg), sin tener que reproducirlas.
+
 ## v2.17.0
 - Reproductor del sistema en el móvil (notificaciones, bloqueo y cápsula de la cámara): botón de repetir (sin repetir → repetir lista → repetir canción) y botón para cerrar y dejar de reproducir.
 - Al deslizar la notificación del reproductor para quitarla, también se cierra la reproducción.

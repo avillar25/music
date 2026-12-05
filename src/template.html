@@ -832,7 +832,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1177,6 +1177,7 @@ async function syncSource({ quiet = false, force = false } = {}) {
   await scanEntries(entries, { prune: true, quiet, force });
   cloudSync({ quiet: true });
   autoLikesSoon();
+  setTimeout(fillDurations, 4000);
 }
 function rankImg(p) { const n = norm(stripExt(baseName(p))); const i = COVER_NAMES.indexOf(n); return i < 0 ? 99 : i; }
 
@@ -3779,6 +3780,99 @@ V.novedades = () => {
     ${recent.length ? `<h2>Lanzamientos recientes <span class="muted" style="font-size:14px;font-weight:600">${recent.filter(r => !r.have).length} que no tienes</span></h2><div class="grid">${recent.map(r => releaseCard(r)).join('')}</div>` : `<div class="empty">${Object.keys(S.dzAlb).length ? 'Ningún lanzamiento reciente de tus artistas.' : 'Pulsa «Buscar en Deezer» para ver las novedades.'}</div>`}
     ${byArtist.size ? `<h2>Álbumes que te faltan <span class="muted" style="font-size:14px;font-weight:600">${missing.length}</span></h2>${[...byArtist.values()].map(list => `<h3 style="margin:18px 0 8px"><a href="#/artista/${enc(list[0].artist.id)}" style="color:inherit">${esc(list[0].artist.name)}</a> <span class="muted" style="font-size:13px;font-weight:500">${list.length}</span></h3><div class="row-scroll">${list.sort((x, y) => y.date.localeCompare(x.date)).map(r => releaseCard(r, false)).join('')}</div>`).join('')}` : ''}`;
 };
+
+/* =========================================================
+   DURACIONES desde el Synology sin descargar el audio: se leen unos pocos bytes de cada archivo
+   (cabecera MP3 Xing/VBRI o bitrate, STREAMINFO de FLAC, mvhd de M4A, última página de Ogg/Opus)
+   ========================================================= */
+const u32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+const str4 = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+async function bytes(get, a, z) { return new Uint8Array(await (await get(a, z)).arrayBuffer()); }
+function mp3Dur(b, base, size) {
+  for (let i = 0; i < b.length - 4; i++) {
+    if (b[i] !== 0xFF || (b[i + 1] & 0xE0) !== 0xE0) continue;
+    const ver = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3, bri = b[i + 2] >> 4, sri = (b[i + 2] >> 2) & 3, mono = (b[i + 3] >> 6) === 3;
+    if (ver === 1 || layer !== 1 || bri === 0 || bri === 15 || sri === 3) continue; // solo MPEG capa III
+    const v1 = ver === 3;
+    const BR = v1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+    const SR = [[11025, 12000, 8000], 0, [22050, 24000, 16000], [44100, 48000, 32000]][ver][sri];
+    const spf = v1 ? 1152 : 576, side = v1 ? (mono ? 17 : 32) : (mono ? 9 : 17);
+    const x = i + 4 + side, tag = str4(b, x);
+    if ((tag === 'Xing' || tag === 'Info') && (b[x + 7] & 1)) { const fr = u32(b, x + 8); if (fr) return fr * spf / SR; }
+    if (str4(b, i + 36) === 'VBRI') { const fr = u32(b, i + 36 + 14); if (fr) return fr * spf / SR; }
+    return (size - base - i) * 8 / (BR[bri] * 1000);
+  }
+  return 0;
+}
+async function durationOf(get, size, name) {
+  const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
+  let h = await bytes(get, 0, Math.min(size, 65536) - 1);
+  if (ext === 'mp3' || str4(h, 0).startsWith('ID3')) {
+    let base = 0;
+    if (str4(h, 0).startsWith('ID3')) { base = 10 + ((h[6] & 127) << 21 | (h[7] & 127) << 14 | (h[8] & 127) << 7 | (h[9] & 127)) + (h[5] & 16 ? 10 : 0); h = await bytes(get, base, Math.min(size, base + 16384) - 1); }
+    return mp3Dur(h, base, size);
+  }
+  if (str4(h, 0) === 'fLaC') {
+    const o = 8; const sr = (h[o + 10] << 12) | (h[o + 11] << 4) | (h[o + 12] >> 4);
+    const total = (h[o + 13] & 0x0F) * 4294967296 + u32(h, o + 14);
+    return sr ? total / sr : 0;
+  }
+  if (str4(h, 0) === 'OggS') {
+    let rate = 48000; const t = new TextDecoder('latin1').decode(h.subarray(0, 512));
+    const vi = t.indexOf('\x01vorbis'); if (vi >= 0) rate = h[vi + 12] | (h[vi + 13] << 8) | (h[vi + 14] << 16) | (h[vi + 15] << 24);
+    const opus = t.includes('OpusHead'), pre = opus ? (h[t.indexOf('OpusHead') + 10] | (h[t.indexOf('OpusHead') + 11] << 8)) : 0;
+    const tail = await bytes(get, Math.max(0, size - 65536), size - 1);
+    for (let i = tail.length - 14; i >= 0; i--) if (tail[i] === 0x4F && str4(tail, i) === 'OggS') {
+      let g = 0; for (let k = 7; k >= 0; k--) g = g * 256 + tail[i + 6 + k];
+      return g > 0 ? (g - pre) / rate : 0;
+    }
+    return 0;
+  }
+  if (str4(h, 4) === 'ftyp') {
+    // recorre los átomos de primer nivel hasta encontrar moov (puede estar al final) y lee su mvhd
+    let off = 0;
+    for (let n = 0; n < 64 && off < size; n++) {
+      const hd = off + 16 <= h.length ? h.subarray(off, off + 16) : await bytes(get, off, Math.min(size, off + 16) - 1);
+      let len = u32(hd, 0); const type = str4(hd, 4);
+      if (len === 1) len = u32(hd, 8) * 4294967296 + u32(hd, 12); else if (len === 0) len = size - off;
+      if (type === 'moov') {
+        const m = off + 8 + 1024 <= h.length ? h.subarray(off + 8, off + 8 + 1024) : await bytes(get, off + 8, Math.min(size, off + 8 + 1024) - 1);
+        for (let i = 0; i < m.length - 32; i++) if (str4(m, i) === 'mvhd') {
+          const v = m[i + 4], d = i + 8;
+          if (v === 1) { const ts = u32(m, d + 16); return ts ? (u32(m, d + 20) * 4294967296 + u32(m, d + 24)) / ts : 0; }
+          const ts = u32(m, d + 8); return ts ? u32(m, d + 12) / ts : 0;
+        }
+        return 0;
+      }
+      if (len < 8) break; off += len;
+    }
+  }
+  return 0;
+}
+let durRun = false;
+async function fillDurations() {
+  if (durRun || !store || store.id !== 'nas') return;
+  const todo = [...L.tracks.values()].filter(t => !t.duration && t.src && !S.durMiss?.[t.id]);
+  if (!todo.length) return;
+  durRun = true; let done = 0;
+  try {
+    const worker = async () => {
+      while (todo.length && store?.id === 'nas') {
+        const t = todo.shift();
+        try {
+          const size = t.size || STORES.nas.sizeOf?.(t.src) || 0;
+          const d = size ? await durationOf((a, z) => STORES.nas.range(t.src, a, z), size, t.src) : 0;
+          if (d > 1 && d < 36000) { t.duration = d; const r = await DB.get('tracks', t.id); if (r) { r.duration = d; await DB.put('tracks', t.id, r); } }
+          else { S.durMiss = { ...(S.durMiss || {}), [t.id]: 1 }; }
+        } catch {}
+        if (++done % 100 === 0) { await loadLibrary(); if (/^#\/(album|playlist|albumes|artista)/.test(location.hash)) { route.keepScroll = true; route(); } }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  } finally {
+    durRun = false; save('durMiss'); await loadLibrary(); route.keepScroll = true; route();
+  }
+}
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
