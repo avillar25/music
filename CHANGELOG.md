@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.18.2
+- Duraciones: al abrir un álbum o una playlist sin duraciones, se calculan las suyas al momento, antes que el resto de la biblioteca (que sigue en segundo plano).
+
 ## v2.18.1
 - Móvil: las listas de canciones muestran la duración de cada canción (antes se ocultaba para ahorrar espacio).
 - PC con la carpeta del Synology: las canciones que no se pudieron medir al leer la carpeta (como el álbum Apocalipto) calculan su duración en segundo plano.

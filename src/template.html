@@ -2278,7 +2278,8 @@ function route() {
   lists.clear();
   if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
-  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare(); if (q.get('t')) setTimeout(() => flashTrack(q.get('t')), 60); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
+  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare();
+  if (name === 'album' || name === 'playlist') { const ids = (name === 'album' ? L.albums.get(dec(rest.join('/'))) : L.playlists.get(dec(rest.join('/'))))?.tracks || []; if (ids.some(id => !(L.tracks.get(id)?.duration > 0))) fillDurations(ids); } if (q.get('t')) setTimeout(() => flashTrack(q.get('t')), 60); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
   closeNP(true);
 }
@@ -3867,13 +3868,17 @@ async function durationOf(get, size, name) {
   }
   return 0;
 }
-let durRun = false;
-async function fillDurations() {
-  if (durRun || !store || (store.id !== 'nas' && store.id !== 'folder')) return;
-  const sid = store.id, miss = S.durMiss2 || {};
-  const todo = [...L.tracks.values()].filter(t => !(t.duration > 0) && t.src && !miss[t.id]);
-  if (!todo.length) return;
-  durRun = true; let done = 0;
+let durRun = false, durTodo = [], durDone = 0;
+/* prio: canciones del álbum o playlist que tienes abierto, que se calculan antes que el resto */
+async function fillDurations(prio) {
+  if (!store || (store.id !== 'nas' && store.id !== 'folder')) return;
+  const miss = S.durMiss2 || {};
+  const need = t => t && !(t.duration > 0) && t.src && !miss[t.id];
+  if (prio?.length) { const ps = prio.map(id => L.tracks.get(id)).filter(need); durTodo = [...ps, ...durTodo.filter(t => !ps.includes(t))]; }
+  if (durRun) return;
+  if (!prio) durTodo = [...L.tracks.values()].filter(need);
+  if (!durTodo.length) return;
+  const sid = store.id, todo = durTodo; durRun = true; let done = 0; durDone = 0;
   try {
     const worker = async () => {
       while (todo.length && store?.id === sid) {
@@ -3888,12 +3893,15 @@ async function fillDurations() {
           if (d > 1 && d < 36000) { t.duration = d; const r = await DB.get('tracks', t.id); if (r) { r.duration = d; await DB.put('tracks', t.id, r); } }
           else miss[t.id] = 1;
         } catch {}
-        if (++done % 100 === 0) { await loadLibrary(); if (/^#\/(album|playlist|albumes|artista)/.test(location.hash)) { route.keepScroll = true; route(); } }
+        durDone = ++done;
+        const open = prio && !todo.some(x => prio.includes(x.id));
+        if (done % 100 === 0 || (open && !fillDurations._shown)) { if (open) fillDurations._shown = true; await loadLibrary(); if (/^#\/(album|playlist|albumes|artista)/.test(location.hash)) { route.keepScroll = true; route(); } }
       }
     };
     await Promise.all([worker(), worker(), worker()]);
   } finally {
-    durRun = false; S.durMiss2 = { ...miss }; save('durMiss2'); await loadLibrary(); route.keepScroll = true; route();
+    durRun = false; fillDurations._shown = false; S.durMiss2 = { ...miss }; save('durMiss2'); await loadLibrary(); route.keepScroll = true; route();
+    if (durTodo.length) setTimeout(() => fillDurations(), 500);
   }
 }
 
