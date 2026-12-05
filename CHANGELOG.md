@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.14.2
+- Revisar artistas y Sin carátula: al tocar el nombre de una canción te lleva a su álbum (o a la playlist donde está) y la resalta.
+
 ## v2.14.1
 - Perfil de artista: ya no se muestran los fans en Deezer ni los álbumes publicados.
 

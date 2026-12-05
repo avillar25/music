@@ -208,6 +208,9 @@ body:has(#np.open) #updBar{display:none}
 .pager{display:flex;align-items:center;gap:6px}
 .pager .iconbtn{width:38px;height:38px;font-size:24px;line-height:1;border:1px solid var(--line,#ffffff22);border-radius:50%}
 .pg-info{font-size:13px;min-width:72px;text-align:center}
+.ar-go{color:inherit;text-decoration:none}.ar-go:hover b,.ar-go:hover{text-decoration:underline;color:var(--acc)}
+.tr.tr-flash{animation:trflash 2.6s ease}
+@keyframes trflash{0%,60%{background:color-mix(in srgb,var(--acc) 30%,transparent)}100%{background:transparent}}
 .lib-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .lib-links .panel{display:flex;align-items:center;gap:12px;margin:0;min-width:0}
 .lib-links .panel>div{min-width:0}.lib-links .panel .muted{font-size:13px}.lib-links .panel>span{margin-left:auto}
@@ -2189,7 +2192,7 @@ function route() {
   lists.clear();
   if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
-  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare(); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
+  renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare(); if (q.get('t')) setTimeout(() => flashTrack(q.get('t')), 60); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
   closeNP(true);
 }
@@ -3171,7 +3174,7 @@ V.sincaratula = () => {
     <div class="panel"><p class="muted" style="margin-top:0">Toca «Elegir» para buscarla en Deezer y Apple Music o subir una imagen tuya. También puedes buscarlas todas de golpe.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">${canWriteImages() && localOnlyImages().length ? `<button class="btn" data-act="imgsToFolders" title="Guarda como cover.jpg / folder.jpg las carátulas y fotos que solo tiene este dispositivo">Guardar en las carpetas las de este dispositivo (${localOnlyImages().length})</button>` : ''}${albums.length ? `<button class="btn ghost" data-act="webCovers">Buscar las de álbumes (${albums.length})</button>` : ''}${tracks.length ? `<button class="btn ghost" data-act="trackCovers">Buscar las de canciones (${tracks.length})</button>` : ''}</div></div>
     ${albums.length ? `<h2>${plural(albums.length, 'álbum', 'álbumes')}</h2><div class="artrev">${albums.map(a => row(artHTML(null, a.title, '', 'album'), `<a href="#/album/${encodeURIComponent(a.id)}">${esc(a.title)}</a>`, esc(a.artists.join(', ')) + ' · ' + plural(a.tracks.length, 'canción', 'canciones'), `<button class="btn" data-imgpick="album:${esc(a.id)}">Elegir</button>`)).join('')}</div>` : ''}
-    ${tracks.length ? `<h2>${plural(tracks.length, 'canción', 'canciones')} de playlists</h2><div class="artrev">${tracks.map(t => row(artHTML(null, t.title, '', 'note'), esc(t.title), esc(t.artists.join(', ')) + (plOf(t.id) ? ' · ' + esc(plOf(t.id)) : ''), `<button class="btn" data-imgpick="track:${esc(t.id)}">Elegir</button><button class="btn ghost" data-act="editTrack" data-id="${esc(t.id)}" title="Editar información" style="padding:0 12px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>`)).join('')}</div>` : ''}
+    ${tracks.length ? `<h2>${plural(tracks.length, 'canción', 'canciones')} de playlists</h2><div class="artrev">${tracks.map(t => row(artHTML(null, t.title, '', 'note'), `<a class="ar-go" href="${trackHref(t.id)}" title="Ir a la canción">${esc(t.title)}</a>`, esc(t.artists.join(', ')) + (plOf(t.id) ? ' · ' + esc(plOf(t.id)) : ''), `<button class="btn" data-imgpick="track:${esc(t.id)}">Elegir</button><button class="btn ghost" data-act="editTrack" data-id="${esc(t.id)}" title="Editar información" style="padding:0 12px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>`)).join('')}</div>` : ''}
     ${!albums.length && !tracks.length ? `<div class="empty">Todo tiene carátula 🎉</div>` : ''}`;
 };
 
@@ -3443,7 +3446,7 @@ V.revisar = () => {
     ${list.length ? `<div style="display:flex;align-items:center;gap:10px;margin:18px 0 6px"><h2 style="margin:0">${plural(list.length, 'sugerencia', 'sugerencias')}</h2><span style="flex:1"></span><button class="btn ghost" data-act="artApplyAll">Aplicar todas</button></div>
       <div class="artrev">${list.map(r => { const t = L.tracks.get(r.id); return `<div class="ar-item" data-arid="${esc(r.id)}">
         ${artHTML(t.cover, t.album || t.title, '', 'note')}
-        <div class="ar-txt"><b>${esc(t.title)}</b>
+        <div class="ar-txt"><a class="ar-go" href="${trackHref(r.id)}" title="Ir a la canción"><b>${esc(t.title)}</b></a>
           <div class="muted">Ahora: ${esc(t.artists.join(', '))}</div>
           <div>Sugerido: ${r.sug.map(n => r.add.includes(n) ? `<span class="ar-new">${esc(n)}</span>` : esc(n)).join(', ')} <small class="muted">· ${esc(r.from.join(' y ') || 'quitar «Varios»')}</small></div>
           ${r.extra.length ? `<div class="muted" style="font-size:12.5px">En Deezer no figura: ${esc(r.extra.join(', '))} (revísalo a mano)</div>` : ''}
@@ -3490,6 +3493,20 @@ document.addEventListener('click', e => {
   if (b.dataset.pg === 'all') box.classList.toggle('all'); else box.dataset.page = (+box.dataset.page || 0) + +b.dataset.pg;
   pagerApply(box);
 }, true);
+
+/* Ir a una canción: abre su álbum (o la playlist donde está) y la resalta */
+function trackHref(id) {
+  const t = L.tracks.get(id); if (!t) return '#/';
+  if (L.albums.has(t.albumKey) && L.albums.get(t.albumKey).tracks.includes(id)) return `#/album/${enc(t.albumKey)}?t=${enc(id)}`;
+  const p = [...L.playlists.values()].find(p => p.tracks.includes(id));
+  return p ? `#/playlist/${enc(p.id)}?t=${enc(id)}` : `#/album/${enc(t.albumKey)}?t=${enc(id)}`;
+}
+function flashTrack(id) {
+  const box = [...document.querySelectorAll('#view .pager-box')].find(b => [...b.querySelectorAll('.tl > .tr')].some(r => r.dataset.id === id));
+  if (box) { const i = [...box.querySelectorAll('.tl > .tr')].findIndex(r => r.dataset.id === id); box.dataset.page = Math.floor(i / (+box.dataset.size || 10)); pagerApply(box); }
+  const row = [...document.querySelectorAll('#view .tr[data-id]')].find(r => r.dataset.id === id && r.style.display !== 'none'); if (!row) return;
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tr-flash'); setTimeout(() => row.classList.remove('tr-flash'), 2600);
+}
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
