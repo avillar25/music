@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.18.1
+- Móvil: las listas de canciones muestran la duración de cada canción (antes se ocultaba para ahorrar espacio).
+- PC con la carpeta del Synology: las canciones que no se pudieron medir al leer la carpeta (como el álbum Apocalipto) calculan su duración en segundo plano.
+- Duraciones también para archivos WAV; los álbumes muy cortos muestran segundos en vez de «0 min».
+
 ## v2.18.0
 - Álbumes: corazón en la esquina de la carátula según tus Me gusta: lleno si todas las canciones lo tienen, a medias si solo algunas, y nada si ninguna. Al dejar el dedo encima dice cuántas de cuántas.
 

@@ -403,12 +403,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   .card{padding:8px}
   .card .fab{display:none}
   .tl-head{display:none}
-  .tr,.tl.noalbum .tr{grid-template-columns:minmax(0,1fr) auto auto;gap:4px;padding:0 0 0 4px;height:58px}
-  .tr .n,.tr .c-album,.tr .dur{display:none}
+  .tr,.tl.noalbum .tr{grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;padding:0 0 0 4px;height:58px}
+  .tr .n,.tr .c-album{display:none}
+  .tr .dur{font-size:12.5px;padding-left:2px}
   .tr .like,.tr .more{opacity:1}
   .tr .like:not(.on){display:none}
   .tr.has-num .n{display:block}
-  .tr.has-num,.tl.noalbum .tr.has-num{grid-template-columns:26px minmax(0,1fr) auto auto;gap:6px}
+  .tr.has-num,.tl.noalbum .tr.has-num{grid-template-columns:26px minmax(0,1fr) auto auto auto;gap:6px}
   .top-res{grid-template-columns:1fr}
   #player{left:8px;right:8px;bottom:calc(var(--tabs) + var(--safe-b) + 4px);height:58px;border-radius:9px;background:#2a2a31;grid-template-columns:minmax(0,1fr) auto;padding:0 8px;gap:8px;overflow:hidden;box-shadow:0 6px 20px #0008}
   #player .p-mid .seek,#player .p-right,#player .ctrls .hide-m{display:none}
@@ -720,7 +721,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const fmt = sec => { if (!isFinite(sec) || sec <= 0) return '–:––'; sec = Math.round(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
-const fmtLong = sec => { const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+const fmtLong = sec => { if (!(sec > 0)) return 'duración pendiente'; if (sec < 60) return Math.round(sec) + ' s'; const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
 const fmtBytes = b => { if (!b) return '0 MB'; const u = ['B','KB','MB','GB','TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i > 2 ? 1 : 0) + ' ' + u[i]; };
 const enc = encodeURIComponent, dec = decodeURIComponent;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -834,7 +835,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -3821,6 +3822,14 @@ async function durationOf(get, size, name) {
     if (str4(h, 0).startsWith('ID3')) { base = 10 + ((h[6] & 127) << 21 | (h[7] & 127) << 14 | (h[8] & 127) << 7 | (h[9] & 127)) + (h[5] & 16 ? 10 : 0); h = await bytes(get, base, Math.min(size, base + 16384) - 1); }
     return mp3Dur(h, base, size);
   }
+  if (str4(h, 0) === 'RIFF' && str4(h, 8) === 'WAVE') {
+    let off = 12, rate = 0;
+    while (off + 8 <= h.length) { const id = str4(h, off), len = h[off + 4] | (h[off + 5] << 8) | (h[off + 6] << 16) | (h[off + 7] << 24) >>> 0;
+      if (id === 'fmt ') rate = (h[off + 16] | (h[off + 17] << 8) | (h[off + 18] << 16) | (h[off + 19] << 24)) >>> 0;
+      if (id === 'data') return rate ? Math.min(len >>> 0 || size, size - off - 8) / rate : 0;
+      off += 8 + len + (len & 1); }
+    return 0;
+  }
   if (str4(h, 0) === 'fLaC') {
     const o = 8; const sr = (h[o + 10] << 12) | (h[o + 11] << 4) | (h[o + 12] >> 4);
     const total = (h[o + 13] & 0x0F) * 4294967296 + u32(h, o + 14);
@@ -3860,26 +3869,31 @@ async function durationOf(get, size, name) {
 }
 let durRun = false;
 async function fillDurations() {
-  if (durRun || !store || store.id !== 'nas') return;
-  const todo = [...L.tracks.values()].filter(t => !t.duration && t.src && !S.durMiss?.[t.id]);
+  if (durRun || !store || (store.id !== 'nas' && store.id !== 'folder')) return;
+  const sid = store.id, miss = S.durMiss2 || {};
+  const todo = [...L.tracks.values()].filter(t => !(t.duration > 0) && t.src && !miss[t.id]);
   if (!todo.length) return;
   durRun = true; let done = 0;
   try {
     const worker = async () => {
-      while (todo.length && store?.id === 'nas') {
+      while (todo.length && store?.id === sid) {
         const t = todo.shift();
         try {
-          const size = t.size || STORES.nas.sizeOf?.(t.src) || 0;
-          const d = size ? await durationOf((a, z) => STORES.nas.range(t.src, a, z), size, t.src) : 0;
+          let size = t.size || 0, get;
+          if (sid === 'folder') { const f = await STORES.folder.file(t.src); size = f.size; get = async (a, z) => f.slice(a, z + 1); }
+          else get = (a, z) => STORES.nas.range(t.src, a, z);
+          if (!size) continue; // sin tamaño no se puede calcular; se reintentará otro día
+          let d = await durationOf(get, size, t.src);
+          if (!(d > 1) && sid === 'folder') d = await probeDuration(await STORES.folder.file(t.src)).catch(() => 0);
           if (d > 1 && d < 36000) { t.duration = d; const r = await DB.get('tracks', t.id); if (r) { r.duration = d; await DB.put('tracks', t.id, r); } }
-          else { S.durMiss = { ...(S.durMiss || {}), [t.id]: 1 }; }
+          else miss[t.id] = 1;
         } catch {}
         if (++done % 100 === 0) { await loadLibrary(); if (/^#\/(album|playlist|albumes|artista)/.test(location.hash)) { route.keepScroll = true; route(); } }
       }
     };
     await Promise.all([worker(), worker(), worker()]);
   } finally {
-    durRun = false; save('durMiss'); await loadLibrary(); route.keepScroll = true; route();
+    durRun = false; S.durMiss2 = { ...miss }; save('durMiss2'); await loadLibrary(); route.keepScroll = true; route();
   }
 }
 
