@@ -2500,8 +2500,6 @@ async function loadArtistExtras(a) {
     const mine = artistSongs(a); const byTitle = new Map(mine.map(id => [cleanTitle(L.tracks.get(id).title), id]));
     const rows = (dz.top || []).map(x => ({ ...x, have: byTitle.get(cleanTitle(x.title)) || null }));
     const haveIds = rows.filter(r => r.have).map(r => r.have);
-    const meta = [dz.fans ? fmtFans(dz.fans) + ' fans en Deezer' : '', dz.albums ? plural(dz.albums, 'álbum publicado', 'álbumes publicados') : ''].filter(Boolean).join(' · ');
-    if (meta) { const m = document.querySelector('.hero .meta'); if (m && !m.querySelector('.dzmeta')) m.insertAdjacentHTML('beforeend', `<div class="dzmeta">${esc(meta)}</div>`); }
     if (!rows.length) return;
     const key = regList(haveIds, 'artist:' + a.id);
     box.innerHTML = `<h2>Lo más popular en Deezer <span class="muted" style="font-size:13px;font-weight:600">${haveIds.length} de ${rows.length} las tienes</span></h2>

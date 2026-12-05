@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.14.1
+- Perfil de artista: ya no se muestran los fans en Deezer ni los álbumes publicados.
+
 ## v2.14.0
 - Perfil de artista: «Todas sus canciones» muestra el total y va de 10 en 10 con flechas ‹ ›, o todas a la vez con «Ver todas».
 - Perfil de artista: se quita «Populares» y «Lo más popular en Deezer» pasa arriba del todo.
