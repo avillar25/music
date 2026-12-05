@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.12.0
+- Las carátulas y fotos de artista se guardan también en la carpeta del Synology desde el móvil (cover.jpg y folder.jpg), igual que ya hacía el PC. Así se ven en todos los dispositivos.
+- Sin carátula: botón «Guardar en las carpetas las de este dispositivo» para pasar a las carpetas las carátulas que solo estaban guardadas en un dispositivo (las elegidas antes de la v2.5.0 o subidas a mano).
+- PC: al elegir una carátula de internet se pide permiso de escritura para guardarla en la carpeta; antes, sin permiso, se quedaba solo en el navegador.
+
 ## v2.11.0
 - Sin carátula (en Biblioteca): lista de los álbumes y canciones de playlists que no tienen carátula, con un botón «Elegir» en cada uno para buscarla o subirla.
 - Se puede elegir a mano la portada de una canción suelta de una playlist (Deezer, Apple Music o imagen propia) y editar su información desde la misma lista.

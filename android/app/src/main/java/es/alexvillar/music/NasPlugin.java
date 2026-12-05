@@ -322,11 +322,12 @@ public class NasPlugin extends Plugin {
         final Cfg k = cfg(call);
         final String rel = call.getString("rel", "");
         final String data = call.getString("data", "");
+        final String type = call.getString("type", "application/json; charset=utf-8");
         pool.execute(() -> {
             try {
                 byte[] bytes = Base64.decode(data, Base64.DEFAULT);
                 Request req = new Request.Builder().url(k.base + enc(k.root + rel)).header("Authorization", k.auth)
-                        .put(RequestBody.create(bytes, MediaType.parse("application/json; charset=utf-8"))).build();
+                        .put(RequestBody.create(bytes, MediaType.parse(type))).build();
                 try (Response r = http.newCall(req).execute()) {
                     if (r.code() == 401 || r.code() == 403) { call.reject("Sin permiso de escritura en el NAS (el usuario necesita lectura y escritura)"); return; }
                     if (!r.isSuccessful()) { call.reject("El NAS respondió con el código " + r.code()); return; }

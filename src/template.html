@@ -2245,6 +2245,7 @@ document.addEventListener('click', async e => {
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
   else if (act === 'artRun') runArtistCheck();
+  else if (act === 'imgsToFolders') saveImagesToFolders();
   else if (act === 'editTrack') openEdit([el.dataset.id]);
   else if (act === 'artApply' || act === 'artIgnore') {
     const id = el.closest('[data-arid]').dataset.arid; const r = artistSuggestion(L.tracks.get(id)); if (!r) return;
@@ -2888,8 +2889,17 @@ async function storeWebImage(prefix, id, url) {
 }
 /* Ruta real (desde la carpeta elegida) de una carpeta clasificada, p. ej. "Albumes/Artista/Álbum" */
 function realDir(t, classifiedDir) { const prefix = t.src && t.src.endsWith(t.path) ? t.src.slice(0, t.src.length - t.path.length) : ''; return prefix + classifiedDir; }
+const canWriteImages = () => store && (store.id === 'folder' || store.id === 'nas');
+async function blobB64(blob) { const bytes = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
 async function writeImageFile(dirRel, name, blob, overwrite) {
-  if (!blob || store.id !== 'folder') return false;
+  if (!blob || !canWriteImages()) return false;
+  if (store.id === 'nas') {
+    const rel = dirRel.split('/').filter(Boolean).concat(name).join('/');
+    try {
+      if (!overwrite) { try { await NAS.range({ ...STORES.nas.cfg(), rel, start: 0, end: 0 }); return false; } catch {} }
+      await NAS.put({ ...STORES.nas.cfg(), rel, data: await blobB64(blob), type: 'image/jpeg' }); return true;
+    } catch (e) { console.warn('No se pudo guardar en el NAS', name, e); return false; }
+  }
   try {
     const root = STORES.folder.root;
     if ((await root.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
@@ -3033,7 +3043,7 @@ function openImagePicker(kind, id) {
   $('#shT').textContent = isAlbum ? 'Elegir carátula' : 'Elegir foto del artista';
   $('#shS').textContent = 'Resultados de ' + (isAlbum ? 'Deezer y Apple Music' : 'Deezer');
   $('#shList').innerHTML = `<div style="display:flex;gap:8px;padding:4px 10px 10px"><input class="name" id="imgQ" value="${esc(q0)}" style="margin:0"><button class="btn" data-sh="search">Buscar</button></div><div class="cands" id="cands"><div class="muted" style="padding:10px">Buscando…</div></div>`;
-  const writes = store.id === 'folder' && (isAlbum || artistDir(obj));
+  const writes = canWriteImages() && (isAlbum || artistDir(obj));
   $('#shFoot').innerHTML = `${hasWeb ? `<button class="btn danger" data-sh="remove">Quitar la elegida</button>` : ''}<span style="flex:1"></span><button class="btn ghost" data-sh="upload" title="${writes ? 'Se guarda también como ' + (isAlbum ? 'cover.jpg' : 'folder.jpg') + ' en su carpeta' : 'Se guarda en la app'}">${ic('upload')}Subir imagen…</button><button class="btn ghost" data-sh="cancel">Cerrar</button>
     <input type="file" id="imgUp" accept="image/*" hidden>`;
   $('#imgUp').onchange = async ev => {
@@ -3041,7 +3051,7 @@ function openImagePicker(kind, id) {
     const blob = await toJpeg(f); const key = (isAlbum ? 'web:' : 'art:') + id;
     await DB.put('covers', key, blob); coverURL.delete(key); colorCache.delete(key);
     let wrote = false;
-    if (isAlbum) { S.webCovers = { ...S.webCovers, [id]: { key, manual: true } }; delete S.webMiss[id]; save('webCovers'); save('webMiss'); if (store.id === 'folder') { const t = L.tracks.get(obj.tracks[0]); wrote = await writeImageFile(realDir(t, t.albumDir || t.dir), 'cover.jpg', blob, true); } }
+    if (isAlbum) { S.webCovers = { ...S.webCovers, [id]: { key, manual: true } }; delete S.webMiss[id]; save('webCovers'); save('webMiss'); if (canWriteImages()) { const t = L.tracks.get(obj.tracks[0]); wrote = await writeImageFile(realDir(t, t.albumDir || t.dir), 'cover.jpg', blob, true); } }
     else { const u = { ...S.artistUrl }; delete u[id]; S.artistUrl = u; save('artistUrl'); S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); const d = artistDir(obj); if (d) wrote = await writeImageFile(d, 'folder.jpg', blob, true); }
     closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
     toast(wrote ? `Imagen guardada (también como ${isAlbum ? 'cover.jpg' : 'folder.jpg'} en su carpeta)` : 'Imagen guardada');
@@ -3057,6 +3067,7 @@ function openImagePicker(kind, id) {
     if (e.target.closest('[data-sh=search]')) { e.stopPropagation(); return run(); }
     const b = e.target.closest('[data-cand]'); if (!b) return; e.stopPropagation();
     const r = results[+b.dataset.cand]; b.style.opacity = .5;
+    if (isAlbum && store.id === 'folder' && S.writeCoverFile) { try { if ((await STORES.folder.root.queryPermission({ mode: 'readwrite' })) !== 'granted') await STORES.folder.root.requestPermission({ mode: 'readwrite' }); } catch {} }
     if (isAlbum) await setAlbumWebCover(obj, r.url, true);
     else { const { key } = await storeWebImage('art:', id, r.url); S.artistUrl = { ...S.artistUrl, [id]: r.url }; save('artistUrl'); S.artistWeb = { ...S.artistWeb, [id]: key }; save('artistWeb'); }
     closeSheet(); await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); renderQueue();
@@ -3067,7 +3078,7 @@ function openImagePicker(kind, id) {
     if (b.dataset.sh === 'cancel') return closeSheet();
     if (b.dataset.sh === 'upload') {
       // en el PC, pedir antes permiso de escritura (necesita el clic) para guardar el archivo en la carpeta
-      if (writes) { try { if ((await STORES.folder.root.queryPermission({ mode: 'readwrite' })) !== 'granted') await STORES.folder.root.requestPermission({ mode: 'readwrite' }); } catch {} }
+      if (writes && store.id === 'folder') { try { if ((await STORES.folder.root.queryPermission({ mode: 'readwrite' })) !== 'granted') await STORES.folder.root.requestPermission({ mode: 'readwrite' }); } catch {} }
       return $('#imgUp').click();
     }
     if (b.dataset.sh === 'remove') {
@@ -3119,6 +3130,34 @@ function openTrackCoverPicker(t) {
   $('#sheet').classList.add('open'); run();
 }
 
+/* Carátulas y fotos que solo están guardadas en este dispositivo → a su carpeta (cover.jpg / folder.jpg),
+   así las ven el PC, el móvil y cualquier otro programa (Jellyfin, mp3tag…) */
+function localOnlyImages() {
+  const out = [];
+  for (const [id, w] of Object.entries(S.webCovers)) { const a = L.albums.get(id); const t = a && L.tracks.get(a.tracks[0]); if (!t?.src) continue; const dir = t.albumDir || t.dir; if (S.dirCovers[dir] && !w.manual) continue; out.push({ kind: 'album', key: w.key, url: w.url || (String(w.key).startsWith('url:') ? w.key.slice(4) : null), dir: realDir(t, dir), name: 'cover.jpg', overwrite: !!w.manual, title: a.title }); }
+  for (const [id, k] of Object.entries(S.artistWeb)) { const ar = L.artists.get(id); const d = ar && artistDir(ar); if (!d) continue; out.push({ kind: 'artist', key: k, url: S.artistUrl[id] || (String(k).startsWith('url:') ? k.slice(4) : null), dir: d, name: 'folder.jpg', overwrite: false, title: ar.name }); }
+  return out;
+}
+async function saveImagesToFolders() {
+  if (!canWriteImages()) return toast('Solo con la carpeta del PC o el Synology');
+  if (store.id === 'folder') { try { if ((await STORES.folder.root.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Sin permiso para escribir en la carpeta'); } catch { return toast('Sin permiso para escribir en la carpeta'); } }
+  const list = localOnlyImages(); if (!list.length) return toast('No hay carátulas que guardar');
+  let ok = 0, skip = 0, fail = 0, i = 0; busyShow('Guardando carátulas en las carpetas…');
+  try {
+    for (const it of list) {
+      i++; $('#busyT').textContent = `Guardando… ${i}/${list.length}`; $('#busyS').textContent = it.title; $('#busyP').style.width = (i / list.length * 100) + '%';
+      let blob = null;
+      if (!String(it.key).startsWith('url:')) blob = await DB.get('covers', it.key).catch(() => null);
+      if (!blob && it.url) { try { const r = await fetch(it.url); if (r.ok) blob = await r.blob(); } catch {} }
+      if (!blob) { fail++; continue; }
+      if (blob.type && blob.type !== 'image/jpeg') blob = await toJpeg(blob);
+      (await writeImageFile(it.dir, it.name, blob, it.overwrite)) ? ok++ : skip++;
+    }
+  } finally { busyHide(); }
+  toast(`${plural(ok, 'imagen guardada', 'imágenes guardadas')} en las carpetas` + (skip ? ` · ${skip} ya tenían` : '') + (fail ? ` · ${fail} no se pudieron` : ''));
+  if (ok) syncSource({ quiet: true });
+}
+
 /* Lista de lo que no tiene carátula, para ir directo a ponérsela */
 V.sincaratula = () => {
   const albums = [...L.albums.values()].filter(a => !a.cover).sort((a, b) => a.title.localeCompare(b.title, 'es'));
@@ -3127,7 +3166,7 @@ V.sincaratula = () => {
   const row = (art, title, sub, btns) => `<div class="ar-item">${art}<div class="ar-txt"><b>${title}</b><div class="muted">${sub}</div></div><div class="ar-btns">${btns}</div></div>`;
   return `<h1 class="big">Sin carátula</h1>
     <div class="panel"><p class="muted" style="margin-top:0">Toca «Elegir» para buscarla en Deezer y Apple Music o subir una imagen tuya. También puedes buscarlas todas de golpe.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${albums.length ? `<button class="btn ghost" data-act="webCovers">Buscar las de álbumes (${albums.length})</button>` : ''}${tracks.length ? `<button class="btn ghost" data-act="trackCovers">Buscar las de canciones (${tracks.length})</button>` : ''}</div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${canWriteImages() && localOnlyImages().length ? `<button class="btn" data-act="imgsToFolders" title="Guarda como cover.jpg / folder.jpg las carátulas y fotos que solo tiene este dispositivo">Guardar en las carpetas las de este dispositivo (${localOnlyImages().length})</button>` : ''}${albums.length ? `<button class="btn ghost" data-act="webCovers">Buscar las de álbumes (${albums.length})</button>` : ''}${tracks.length ? `<button class="btn ghost" data-act="trackCovers">Buscar las de canciones (${tracks.length})</button>` : ''}</div></div>
     ${albums.length ? `<h2>${plural(albums.length, 'álbum', 'álbumes')}</h2><div class="artrev">${albums.map(a => row(artHTML(null, a.title, '', 'album'), `<a href="#/album/${encodeURIComponent(a.id)}">${esc(a.title)}</a>`, esc(a.artists.join(', ')) + ' · ' + plural(a.tracks.length, 'canción', 'canciones'), `<button class="btn" data-imgpick="album:${esc(a.id)}">Elegir</button>`)).join('')}</div>` : ''}
     ${tracks.length ? `<h2>${plural(tracks.length, 'canción', 'canciones')} de playlists</h2><div class="artrev">${tracks.map(t => row(artHTML(null, t.title, '', 'note'), esc(t.title), esc(t.artists.join(', ')) + (plOf(t.id) ? ' · ' + esc(plOf(t.id)) : ''), `<button class="btn" data-imgpick="track:${esc(t.id)}">Elegir</button><button class="btn ghost" data-act="editTrack" data-id="${esc(t.id)}" title="Editar información" style="padding:0 12px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg></button>`)).join('')}</div>` : ''}
     ${!albums.length && !tracks.length ? `<div class="empty">Todo tiene carátula 🎉</div>` : ''}`;
