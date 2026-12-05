@@ -1,5 +1,13 @@
 # Cambios
 
+## v2.16.0
+- Cola: arrastra las canciones (≡) para cambiar el orden, quítalas con ✕, vacía lo que queda o guarda la cola como playlist.
+- Álbumes, playlists y artistas: botones «Reproducir a continuación» y «Añadir a la cola» para la lista entera.
+- Novedades (en Biblioteca e Inicio): lanzamientos de los últimos 3 meses de tus artistas y los álbumes suyos que te faltan, según Deezer. En cada artista también salen sus novedades y los álbumes que no tienes.
+- Móvil: opción para descargar automáticamente los Me gusta y escucharlos sin conexión (solo con Wi‑Fi o también con datos). Al quitar el ♥ se borra la descarga.
+- Copias de seguridad diarias de tus datos en la carpeta Music-copias (una por día de la semana y otras semanales). Se pueden restaurar desde Ajustes → Sincronizar PC y móvil → Copias de seguridad.
+- Reproductor del sistema en el móvil: ya muestra la duración y la barra de progreso de la canción.
+
 ## v2.15.1
 - Logo nuevo: altavoz blanco soltando notas musicales sobre el rosa con halo. Cambia el icono del móvil, la pantalla de inicio, el favicon y el logo de la barra lateral.
 

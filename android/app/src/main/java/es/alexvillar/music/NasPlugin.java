@@ -316,6 +316,26 @@ public class NasPlugin extends Plugin {
         call.resolve(o);
     }
 
+    /** Crea una carpeta en el NAS (si ya existe, no pasa nada) */
+    @PluginMethod
+    public void mkdir(PluginCall call) {
+        final Cfg k = cfg(call);
+        final String rel = call.getString("rel", "");
+        pool.execute(() -> {
+            try {
+                String u = k.base + enc(k.root + rel); if (!u.endsWith("/")) u += "/";
+                Request req = new Request.Builder().url(u).header("Authorization", k.auth).method("MKCOL", null).build();
+                try (Response r = http.newCall(req).execute()) {
+                    if (r.code() == 401 || r.code() == 403) { call.reject("Sin permiso de escritura en el NAS"); return; }
+                    if (!r.isSuccessful() && r.code() != 405) { call.reject("El NAS respondió con el código " + r.code()); return; }
+                }
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("No se pudo crear la carpeta: " + e.getMessage());
+            }
+        });
+    }
+
     /** Guarda un archivo pequeño en el NAS (Music-datos.json, para sincronizar PC y móvil) */
     @PluginMethod
     public void put(PluginCall call) {

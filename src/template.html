@@ -214,6 +214,16 @@ body:has(#np.open) #updBar{display:none}
 .ar-go{color:inherit;text-decoration:none}.ar-go:hover b,.ar-go:hover{text-decoration:underline;color:var(--acc)}
 .tr.tr-flash{animation:trflash 2.6s ease}
 @keyframes trflash{0%,60%{background:color-mix(in srgb,var(--acc) 30%,transparent)}100%{background:transparent}}
+.qtools{display:flex;gap:8px;flex-wrap:wrap;padding:4px 4px 10px}
+.qgrip{display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--mute);height:100%}
+.qgrip .ic{width:18px;height:18px}
+.qrow.qdrag{opacity:.85;background:var(--panel2);box-shadow:0 6px 18px #0007;position:relative;z-index:2}
+.qrm .ic{width:16px;height:16px}
+body.qdragging{user-select:none;-webkit-user-select:none}
+body.qdragging #npIn,body.qdragging .qbody{touch-action:none}
+.relcard{position:relative;text-decoration:none;color:inherit}
+.relcard .art{overflow:hidden}.relcard .art img{width:100%;height:100%;object-fit:cover;display:block}
+.relhave{position:absolute;top:10px;left:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#000a;color:#fff}
 .lib-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .lib-links .panel{display:flex;align-items:center;gap:12px;margin:0;min-width:0}
 .lib-links .panel>div{min-width:0}.lib-links .panel .muted{font-size:13px}.lib-links .panel>span{margin-left:auto}
@@ -737,6 +747,8 @@ const I = {
   folder:'<path d="M3 5h7l2 2h9v12H3z"/>',
   addq:'<path d="M3 5h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm14-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/>',
   nextup:'<path d="M3 5h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm11 0v6l6-3z"/>',
+  grip:'<path d="M4 8h16v2H4zm0 6h16v2H4z"/>',
+  save:'<path d="M5 3h11l3 3v15H5zm2 2v4h8V5zm5 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
   note:'<path d="M9 18V6l11-2v12h-.1A3 3 0 1 1 18 13.2V7.3L11 8.6V18h-.1A3 3 0 1 1 9 15.2z"/>',
   download:'<path d="M11 4h2v8.2l3.6-3.6L18 10l-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z"/>',
   check:'<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>',
@@ -815,7 +827,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1159,6 +1171,7 @@ async function syncSource({ quiet = false, force = false } = {}) {
   busyHide();
   await scanEntries(entries, { prune: true, quiet, force });
   cloudSync({ quiet: true });
+  autoLikesSoon();
 }
 function rankImg(p) { const n = norm(stripExt(baseName(p))); const i = COVER_NAMES.indexOf(n); return i < 0 ? 99 : i; }
 
@@ -1540,12 +1553,16 @@ let sysLastId = null;
 async function sysMedia() {
   if (!MED) return;
   const t = L.tracks.get(P.cur); if (!t || !audio.getAttribute('src')) return;
-  const o = { playing: !audio.paused, pos: Math.round((audio.currentTime || 0) * 1000), dur: Math.round((audio.duration || t.duration || 0) * 1000) || 0 };
-  if (sysLastId !== t.id) { sysLastId = t.id; Object.assign(o, { title: t.title, artist: t.artists.join(', '), album: t.album || '', art: await sysArt(t.cover) }); if (P.cur !== t.id) return; }
+  const d = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t.duration || 0);
+  const o = { playing: !audio.paused, pos: Math.round((audio.currentTime || 0) * 1000) };
+  if (d > 0) o.dur = Math.round(d * 1000);
+  if (sysLastId !== t.id) { sysLastId = t.id; if (!o.dur) o.dur = 0; Object.assign(o, { title: t.title, artist: t.artists.join(', '), album: t.album || '', art: await sysArt(t.cover) }); if (P.cur !== t.id) return; }
   MED.update(o).catch(() => {});
 }
 if (MED) {
-  for (const ev of ['play', 'pause', 'seeked', 'loadedmetadata']) audio.addEventListener(ev, sysMedia);
+  for (const ev of ['play', 'pause', 'seeked', 'loadedmetadata', 'durationchange', 'playing']) audio.addEventListener(ev, sysMedia);
+  // cada 15 s se reenvía la posición por si el sistema se desajusta (p. ej. al reanudar tras cargar)
+  setInterval(() => { if (!audio.paused) sysMedia(); }, 15000);
   MED.addListener('action', e => {
     if (e.action === 'play') { if (!audio.getAttribute('src')) loadCurrent(true); else audio.play().catch(() => {}); }
     else if (e.action === 'pause') audio.pause();
@@ -1594,16 +1611,59 @@ function renderTime() {
 function renderVol() { const v = audio.muted ? 0 : audio.volume; $('#vol').value = v * 100; $('#vol').style.setProperty('--p', v * 100 + '%'); $('#bVol').innerHTML = ic(v === 0 ? 'mute' : 'vol'); }
 function markPlaying() { document.querySelectorAll('.tr').forEach(r => r.classList.toggle('playing', r.dataset.id === P.cur)); }
 
-function queueRow(id, i, offset) {
+function queueRow(id, i, offset, upcoming) {
   const t = L.tracks.get(id); if (!t) return '';
-  return `<div class="tr ${id === P.cur ? 'playing' : ''}" data-id="${esc(id)}" data-qpos="${i + offset}" style="grid-template-columns:minmax(0,1fr) 30px;height:52px">
+  return `<div class="tr qrow ${id === P.cur ? 'playing' : ''}" data-id="${esc(id)}" data-qpos="${i + offset}" style="grid-template-columns:${upcoming ? '26px ' : ''}minmax(0,1fr) ${upcoming ? '30px ' : ''}30px;height:52px">
+    ${upcoming ? `<span class="qgrip" title="Arrastra para cambiar el orden">${ic('grip')}</span>` : ''}
     <div class="main">${artHTML(t.cover, t.album || t.title)}<div class="tt"><div class="ttl">${esc(t.title)}</div><div class="sub">${esc(t.artists.join(', '))}</div></div></div>
+    ${upcoming ? `<button class="iconbtn qrm" data-qrm="${i + offset}" title="Quitar de la cola">${ic('close')}</button>` : ''}
     <button class="iconbtn more" data-menu="${esc(id)}">${ic('more')}</button></div>`;
 }
+const Q_SHOWN = 80;
 function queueHTML() {
   if (!P.cur) return '<div class="empty">La cola está vacía</div>';
-  const up = P.list.slice(P.pos + 1, P.pos + 61);
-  return `<h4>Sonando</h4>${queueRow(P.cur, P.pos, 0)}<h4>A continuación</h4>${up.map((id, i) => queueRow(id, i, P.pos + 1)).join('') || '<div class="muted" style="padding:8px">Nada más en la cola</div>'}`;
+  const up = P.list.slice(P.pos + 1, P.pos + 1 + Q_SHOWN), more = P.list.length - P.pos - 1 - up.length;
+  return `<div class="qtools"><button class="chip" data-act="qSave">${ic('save')}Guardar como playlist</button>${up.length ? `<button class="chip" data-act="qClear">Vaciar</button>` : ''}</div>
+    <h4>Sonando</h4>${queueRow(P.cur, P.pos, 0)}
+    <h4>A continuación${up.length ? ` <span class="muted" style="font-weight:500">· ${P.list.length - P.pos - 1}</span>` : ''}</h4>
+    <div class="qup">${up.map((id, i) => queueRow(id, i, P.pos + 1, true)).join('') || '<div class="muted" style="padding:8px">Nada más en la cola</div>'}</div>
+    ${more > 0 ? `<div class="muted" style="padding:8px;font-size:13px">y ${plural(more, 'canción', 'canciones')} más</div>` : ''}`;
+}
+/* Arrastrar para reordenar la cola (ratón y dedo) */
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.qgrip'); if (!g) return;
+  const row = g.closest('.qrow'), box = row.parentElement; e.preventDefault(); e.stopPropagation();
+  row.classList.add('qdrag'); let moved = false; document.body.classList.add('qdragging');
+  const move = ev => {
+    ev.preventDefault(); const y = ev.clientY; const rows = [...box.querySelectorAll('.qrow')].filter(r => r !== row);
+    const after = rows.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+    if (after) { if (row.nextElementSibling !== after) { box.insertBefore(row, after); moved = true; } } else if (box.lastElementChild !== row) { box.appendChild(row); moved = true; }
+    const sc = box.closest('.qbody,#np,#npIn'); if (sc) { const b = sc.getBoundingClientRect(); if (y < b.top + 40) sc.scrollTop -= 12; else if (y > b.bottom - 40) sc.scrollTop += 12; }
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); row.classList.remove('qdrag'); document.body.classList.remove('qdragging');
+    if (!moved) return;
+    const ids = [...box.querySelectorAll('.qrow')].map(r => r.dataset.id), start = P.pos + 1;
+    P.list = [...P.list.slice(0, start), ...ids, ...P.list.slice(start + ids.length)]; saveSession(); renderQueue();
+  };
+  window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+}, true);
+function playNextMany(ids, label) { ids = ids.filter(id => L.tracks.has(id)); if (!ids.length) return; if (!P.cur) return playList(ids); P.list.splice(P.pos + 1, 0, ...ids); P.base.push(...ids); renderQueue(); saveSession(); toast((label ? '«' + label + '»' : plural(ids.length, 'canción', 'canciones')) + ' sonará a continuación'); }
+function addQueueMany(ids, label) { ids = ids.filter(id => L.tracks.has(id)); if (!ids.length) return; if (!P.cur) return playList(ids); P.list.push(...ids); P.base.push(...ids); renderQueue(); saveSession(); toast((label ? '«' + label + '»' : plural(ids.length, 'canción', 'canciones')) + ' añadido a la cola'); }
+function saveQueueAsPl() {
+  const ids = P.list.slice(Math.max(0, P.pos)); if (!ids.length) return toast('La cola está vacía');
+  const d = new Date();
+  $('#shT').textContent = 'Guardar la cola como playlist'; $('#shS').textContent = plural(ids.length, 'canción', 'canciones') + ' (desde la que suena)';
+  $('#shList').innerHTML = `<input class="name" id="plName" maxlength="80" placeholder="Nombre de la playlist" value="Cola del ${d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}">`;
+  $('#shFoot').innerHTML = `<button class="btn ghost" data-sh="cancel">Cancelar</button><button class="btn" data-sh="ok">Crear</button>`;
+  const ok = () => {
+    const name = $('#plName').value.trim(); if (!name) return $('#plName').focus();
+    const p = { id: 'my:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: name, tracks: [...new Set(ids)], created: Date.now(), folder: null };
+    S.myPl = [...S.myPl, p]; save('myPl'); closeSheet(); loadLibrary().then(() => { toast('Playlist «' + name + '» creada'); location.hash = '#/playlist/' + enc(p.id); });
+  };
+  $('#shFoot').onclick = e => { const b = e.target.closest('[data-sh]'); if (!b) return; e.stopPropagation(); if (b.dataset.sh === 'ok') ok(); else closeSheet(); };
+  $('#shList').onclick = null; $('#plName').onkeydown = e => { if (e.key === 'Enter') ok(); };
+  $('#sheet').classList.add('open'); setTimeout(() => { $('#plName').focus(); $('#plName').select(); }, 50);
 }
 function renderQueue() {
   if (document.body.classList.contains('q-open')) { $('#qbody').innerHTML = queueHTML(); hydrateArt($('#qbody')); }
@@ -1657,6 +1717,7 @@ function toggleLike(id) {
   save('likes');
   document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('on', isLiked(id)); b.innerHTML = ic(isLiked(id) ? 'heart' : 'heartO'); });
   toast(isLiked(id) ? 'Añadida a Me gusta' : 'Quitada de Me gusta');
+  autoLikesSoon();
   if (/[?&]mg=1/.test(location.hash) || /^#\/(album|playlist|artista)\//.test(location.hash)) { route.keepScroll = true; route(); }
 }
 
@@ -1759,7 +1820,7 @@ function likedChip(ids, q, base) {
   return `<a class="chip mgchip ${on ? 'on' : ''}" href="${esc(href)}" title="Mostrar y reproducir solo tus Me gusta">${ic('heart', 'ic mgi')}Solo Me gusta · ${n}</a>`;
 }
 function actionsBar(ctx, extra = '') {
-  return `<div class="actions"><button class="bigplay" data-playctx="${esc(ctx)}" data-ctx="${esc(ctx)}" title="Reproducir">${ic(P.ctx === ctx && !audio.paused ? 'pause' : 'play')}</button><button class="iconbtn ${S.shuffle ? 'on' : ''}" data-shufctx="${esc(ctx)}" title="Aleatorio" style="width:44px;height:44px">${ic('shuffle')}</button>${extra}</div>`;
+  return `<div class="actions"><button class="bigplay" data-playctx="${esc(ctx)}" data-ctx="${esc(ctx)}" title="Reproducir">${ic(P.ctx === ctx && !audio.paused ? 'pause' : 'play')}</button><button class="iconbtn ${S.shuffle ? 'on' : ''}" data-shufctx="${esc(ctx)}" title="Aleatorio" style="width:44px;height:44px">${ic('shuffle')}</button><button class="iconbtn" data-qnext="${esc(ctx)}" title="Reproducir a continuación" aria-label="Reproducir a continuación" style="width:44px;height:44px">${ic('nextup')}</button><button class="iconbtn" data-qadd="${esc(ctx)}" title="Añadir a la cola" aria-label="Añadir a la cola" style="width:44px;height:44px">${ic('addq')}</button>${extra}</div>`;
 }
 
 const V = {};
@@ -1783,6 +1844,7 @@ V.inicio = () => {
   return `<h1 class="big" style="font-size:clamp(26px,4vw,40px)">${hi}${PROFILE ? '' : ''}</h1>
     ${actionsBar('all')}
     ${stm.plays ? `<div class="top1 mini" data-go="#/estadisticas">${ic('chart')}<div><div class="kicker">Tu ${MESES[new Date().getMonth()]}</div><div><b>${stm.mins.toLocaleString('es')} min</b> escuchados${sa ? ` · tu nº 1: <b>${esc(sa.name)}</b>` : ''}</div></div><span class="muted" style="margin-left:auto">Ver resumen ›</span></div>` : ''}
+    ${(() => { const nw = newsData().recent.filter(r => !r.have).slice(0, 12); return nw.length ? `<h2>Novedades de tus artistas <a href="#/novedades">Ver todas</a></h2><div class="row-scroll">${nw.map(r => releaseCard(r)).join('')}</div>` : ''; })()}
     ${rec.length ? `<h2>Escuchado recientemente</h2><div class="row-scroll">${rec.join('')}</div>` : ''}
     ${newAlbums.length ? `<h2>Álbumes añadidos <a href="#/albumes">Ver todos</a></h2><div class="row-scroll">${newAlbums.map(a => albumCard(a)).join('')}</div>` : ''}
     ${pls.length ? `<h2>Tus playlists <a href="#/playlists">Ver todas</a></h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}
@@ -1943,6 +2005,7 @@ V.artista = (q, id) => {
     ${actionsBar(actx, `<button class="chip radiochip" data-radio="${esc(a.id)}" title="Mezcla de ${esc(a.name)} con artistas parecidos de tu biblioteca">${ic('radio')}Radio</button><button class="iconbtn" data-imgpick="artist:${esc(a.id)}" title="Cambiar foto" style="width:44px;height:44px"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V5h14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11z"/></svg></button>` + likedChip(songs, q, '#/artista/' + enc(a.id)))}
     ${mg ? '' : `<div id="dzTop" data-artist="${esc(a.id)}"></div>`}
     ${albums.length && !mg ? `<h2>Álbumes</h2><div class="grid">${albums.map(x => albumCard(x, [x.year, plural(x.tracks.length, 'canción', 'canciones')].filter(Boolean).join(' · '))).join('')}</div>` : ''}
+    ${mg ? '' : `<div id="dzMissing" data-artist="${esc(a.id)}"></div>`}
     <div class="pager-box" data-size="10" data-page="0">
       <div class="pager-head"><h2>${mg ? 'Tus Me gusta de ' + esc(a.name) : 'Todas sus canciones'} <span class="muted" style="font-size:14px;font-weight:600">${list.length}</span></h2>
         ${list.length > 10 ? `<div class="pager"><button class="iconbtn" data-pg="-1" title="Anterior" aria-label="Anterior">‹</button><span class="pg-info muted"></span><button class="iconbtn" data-pg="1" title="Siguiente" aria-label="Siguiente">›</button><button class="chip" data-pg="all">Ver todas</button></div>` : ''}</div>
@@ -1956,7 +2019,7 @@ V.megusta = () => {
   const ids = S.likes.filter(x => L.tracks.has(x));
   $('#heroBg').style.setProperty('--hero', ({ neon: '#7a1652', claro: '#f6c1c9', retro: '#f0b9a8', matrix: '#004d14', pixel: '#7e2553' })[curTheme()] || '#7a2f1c');
   return `<div class="hero"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
-    ${ids.length ? actionsBar('likes', dlButton('likes')) + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
+    ${ids.length ? actionsBar('likes', dlButton('likes')) + autoLikesPanel() + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
 };
 /* =========================================================
    Estadísticas (tipo Wrapped)
@@ -2053,6 +2116,7 @@ V.biblioteca = () => {
     <div class="lib-links"><a class="panel" href="#/estadisticas">${ic('chart')}<div><b>Estadísticas</b><div class="muted">Lo que más escuchas</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/ajustes">${ic('gear')}<div><b>Ajustes</b><div class="muted">Estilo, sincronizar y actualizar</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/revisar">${ic('artist')}<div><b>Revisar artistas</b><div class="muted">Canciones a las que les faltan artistas</div></div><span class="muted">›</span></a>
+    <a class="panel" href="#/novedades">${ic('album')}<div><b>Novedades</b><div class="muted">Lanzamientos y álbumes que te faltan</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/sincaratula">${ic('album')}<div><b>Sin carátula</b><div class="muted">${(() => { const n = [...L.albums.values()].filter(a => !a.cover).length + tracksWithoutCover().length; return n ? plural(n, 'elemento', 'elementos') + ' por completar' : 'Todo tiene carátula'; })()}</div></div><span class="muted">›</span></a></div>
     <details class="panel fold" id="srcFold" ${!L.tracks.size || srcFoldOpen ? 'open' : ''}><summary onclick="srcFoldOpen=!this.parentNode.open"><h3>Tu carpeta de música</h3><span class="muted fold-sub">${esc(srcSummary())}</span></summary>${sourcePanel()}<p class="muted" style="font-size:13px;margin:12px 0 0">Carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p></details>
     <div class="panel"><h3>Tu biblioteca</h3><div class="stats">
@@ -2110,6 +2174,7 @@ V.ajustes = () => {
     <p class="muted" style="font-size:13px">El estilo se guarda en cada dispositivo. «Color del disco» cambia de colores con cada canción que suena.</p>
     <h2>Sincronizar PC y móvil</h2>
     ${syncPanel()}
+    ${canDownload() ? `<h2>Sin conexión</h2>${autoLikesPanel()}` : ''}
     ${UPD ? `<h2>Actualizaciones</h2>${updPanel()}` : ''}
     <h2>Más</h2>
     <a class="panel" href="#/biblioteca" style="display:flex;align-items:center;gap:12px">${ic('lib')}<div><b>Biblioteca</b><div class="muted" style="font-size:13px">Tu carpeta de música, carátulas y fotos de artistas</div></div><span class="muted" style="margin-left:auto">›</span></a>
@@ -2170,7 +2235,7 @@ function syncPanel() {
       ${store.id === 'folder' && i.err === 'perm' ? `<button class="btn" data-act="syncPerm">Dar permiso</button>` : ''}
       <button class="btn ghost" data-act="syncNow">${syncing ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
     </div>
-    <a class="btn ghost" href="#/comparar" style="margin-top:10px;display:inline-flex">Comparar canciones con ${OTHER === 'pc' ? 'el PC' : 'el móvil'}</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn ghost" href="#/comparar" style="display:inline-flex">Comparar canciones con ${OTHER === 'pc' ? 'el PC' : 'el móvil'}</a><button class="btn ghost" data-act="backups">Copias de seguridad</button></div>
     <p class="muted" style="font-size:13px;margin:10px 0 0">Archivo: <b>${esc(i.rel || syncRel())}</b> en ${store.id === 'nas' ? 'el Synology' : 'tu carpeta'}. Se comparten me gusta, playlists y carpetas tuyas, ediciones, carátulas y fotos elegidas de internet, y estadísticas. Las descargas, la caché y el estilo son de cada dispositivo.</p>
   </div>`;
 }
@@ -2209,9 +2274,15 @@ function bindView() {
 /* =========================================================
    Eventos
    ========================================================= */
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-autolikes]')) { localStorage.setItem('music-autolikes', e.target.checked ? '1' : '0'); if (e.target.checked) { toast('Descargando tus Me gusta en segundo plano'); setTimeout(autoLikes, 300); } route.keepScroll = true; route(); }
+  if (e.target.matches('[data-autolikesdata]')) { localStorage.setItem('music-autolikes-data', e.target.checked ? '1' : '0'); if (e.target.checked) setTimeout(autoLikes, 300); }
+});
 document.addEventListener('click', async e => {
   // Móvil: tocar cualquier parte de la barra del reproductor (salvo sus botones) lo abre en grande
   if (e.target.closest('#player') && !e.target.closest('button,input,[data-like]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
+  const qr = e.target.closest('[data-qrm]'); if (qr) { e.preventDefault(); e.stopPropagation(); const i = +qr.dataset.qrm; if (i > P.pos) { P.list.splice(i, 1); saveSession(); renderQueue(); } return; }
+  const qa = e.target.closest('[data-qnext],[data-qadd]'); if (qa) { e.preventDefault(); const c = qa.dataset.qnext || qa.dataset.qadd; const ids = ctxIds(c); (qa.dataset.qnext ? playNextMany : addQueueMany)(ids, ctxLabel(c)); return; }
   const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
@@ -2235,6 +2306,7 @@ document.addEventListener('click', async e => {
   if (el.dataset.go) { location.hash = el.dataset.go; return; }
   if (el.classList.contains('tr-like')) { const l = lists.get(el.dataset.list); if (l) return playList(l.ids, +el.dataset.i, { ctx: l.ctx, exact: true }); return; }
   if (el.classList.contains('tr')) {
+    if (e.target.closest('.qgrip')) return;
     if (el.dataset.qpos != null) { P.pos = +el.dataset.qpos; return loadCurrent(true); }
     const l = lists.get(el.dataset.list); if (!l) return;
     return playList(l.ids, +el.dataset.i, { ctx: l.ctx, exact: true });
@@ -2256,6 +2328,10 @@ document.addEventListener('click', async e => {
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
   else if (act === 'artRun') runArtistCheck();
+  else if (act === 'backups') openBackups();
+  else if (act === 'newsRun') runNews();
+  else if (act === 'qSave') saveQueueAsPl();
+  else if (act === 'qClear') { P.list = P.list.slice(0, P.pos + 1); saveSession(); renderQueue(); toast('Cola vaciada'); }
   else if (act === 'imgsToFolders') saveImagesToFolders();
   else if (act === 'editTrack') openEdit([el.dataset.id]);
   else if (act === 'artApply' || act === 'artIgnore') {
@@ -2500,6 +2576,16 @@ async function wikiBio(a) {
 async function loadArtistExtras(a) {
   if (!a || a.name === 'Artista desconocido') return;
   const still = id => document.querySelector(`#${id}[data-artist="${CSS.escape(a.id)}"]`);
+  // álbumes y novedades de Deezer que no tienes
+  deezerAlbums(a).then(list => {
+    const box = still('dzMissing'); if (!box || !list?.length) return;
+    S.dzAlb = { ...S.dzAlb }; save('dzAlb');
+    const cut = new Date(Date.now() - NEWS_DAYS * 864e5).toISOString().slice(0, 10), seen = new Set();
+    const rel = list.filter(r => { const k = cleanTitle(r.title) + '|' + r.type; if (seen.has(k)) return false; seen.add(k); return true; }).map(r => ({ ...r, artist: a, have: haveRelease(a, r) }));
+    const recent = rel.filter(r => r.date >= cut && !r.have), miss = rel.filter(r => r.type === 'album' && !r.have && r.date < cut);
+    box.innerHTML = (recent.length ? `<h2>Novedades</h2><div class="row-scroll">${recent.map(r => releaseCard(r, false)).join('')}</div>` : '')
+      + (miss.length ? `<h2>Álbumes en Deezer que no tienes <span class="muted" style="font-size:13px;font-weight:600">${miss.length}</span></h2><div class="row-scroll">${miss.map(r => releaseCard(r, false)).join('')}</div>` : '');
+  }).catch(() => {});
   // lo más popular en Deezer, marcando las que tienes
   deezerTop(a).then(dz => {
     const box = still('dzTop'); if (!box || !dz) return;
@@ -2598,6 +2684,39 @@ async function toggleDownload(ctx, el) {
     toast(fail ? `Descargadas ${ok}; ${fail} no se pudieron descargar (¿VPN conectada?)` : `${plural(ok, 'canción descargada', 'canciones descargadas')}: suenan sin conexión`);
     route.keepScroll = true; route();
   }
+}
+
+/* ---------- Descargar automáticamente los Me gusta (móvil + Synology) ---------- */
+const autoLikesOn = () => canDownload() && localStorage.getItem('music-autolikes') === '1';
+let autoT = null, autoRun = false, autoWaitWifi = false;
+function autoLikesSoon() { if (!autoLikesOn()) return; clearTimeout(autoT); autoT = setTimeout(autoLikes, 5000); }
+async function autoLikes() {
+  if (!autoLikesOn() || autoRun || dlBusy) return;
+  autoRun = true;
+  try {
+    // quitados de Me gusta → se borra la descarga automática (las que bajaste tú a mano se quedan)
+    const liked = new Set(S.likes.map(id => { const t = L.tracks.get(id); return t && (t.src || t.path); }).filter(Boolean));
+    const drop = Object.keys(S.autoDl).filter(rel => !liked.has(rel));
+    if (drop.length) { try { await NAS.removeOffline({ ...STORES.nas.cfg(), rels: drop }); } catch {} for (const r of drop) { delete S.offline[r]; delete S.autoDl[r]; } }
+    const todo = S.likes.map(id => L.tracks.get(id)).filter(t => t && !S.offline[t.src || t.path]);
+    let ok = 0; autoWaitWifi = false;
+    for (const t of todo) {
+      if (!autoLikesOn() || dlBusy) break;
+      const rel = t.src || t.path;
+      try { const r = await NAS.cache({ ...STORES.nas.cfg(), rel, size: t.size || 0, pin: true, wifiOnly: localStorage.getItem('music-autolikes-data') !== '1' }); if (r?.path) { S.offline[rel] = Date.now(); S.autoDl[rel] = 1; ok++; } else { if (r?.skipped) autoWaitWifi = true; break; } }
+      catch { break; }
+      if (ok % 5 === 0) { S.offline = { ...S.offline }; save('offline'); save('autoDl'); }
+    }
+    S.offline = { ...S.offline }; S.autoDl = { ...S.autoDl }; save('offline'); save('autoDl');
+    autoRun = false;
+    if (/^#\/(megusta|ajustes)/.test(location.hash)) { route.keepScroll = true; route(); }
+  } finally { autoRun = false; }
+}
+function autoLikesPanel() {
+  if (!canDownload()) return '';
+  const on = autoLikesOn(), ids = S.likes.filter(id => L.tracks.has(id)), done = ids.filter(isOffline).length;
+  return `<div class="panel"><label style="display:flex;gap:12px;align-items:center;cursor:pointer"><input type="checkbox" data-autolikes ${on ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--acc)"><div><b>Descargar automáticamente los Me gusta</b><div class="muted" style="font-size:13px">${on ? `${done} de ${ids.length} descargadas` + (autoRun ? ' · descargando…' : autoWaitWifi && done < ids.length ? ' · esperando a tener Wi‑Fi' : '') : 'Cada canción que marques con ♥ se guarda en el móvil para escucharla sin conexión. Si le quitas el ♥, se borra.'}</div></div></label>
+    ${on ? `<label style="display:flex;gap:12px;align-items:center;cursor:pointer;margin-top:10px;font-size:14px"><input type="checkbox" data-autolikesdata ${localStorage.getItem('music-autolikes-data') === '1' ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Descargar también con datos móviles (si no, solo con Wi‑Fi)</label>` : ''}</div>`;
 }
 
 /* ---------- Carpetas tuyas para playlists ---------- */
@@ -3193,6 +3312,78 @@ const SYNC_KEYS = ['likes', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWe
 let syncTimer = null, syncing = false, syncAgain = false;
 function syncSoon() { if (syncing) { syncAgain = true; return; } clearTimeout(syncTimer); syncTimer = setTimeout(() => cloudSync({ quiet: true }), 8000); }
 const stable = v => v === undefined ? undefined : JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);
+/* Copias de seguridad de Music-datos.json en la carpeta Music-copias:
+   una por día de la semana (7) y una por semana (4 rotando) → como mucho 11 archivos, sin borrar nunca nada a mano */
+const BAK_DIR = 'Music-copias', DAYS_ES = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const bakDir = rel => rel.replace(SYNC_FILE, BAK_DIR);
+async function syncMkdir(rel) {
+  if (store.id === 'folder') { let d = STORES.folder.root; for (const x of rel.split('/').filter(Boolean)) d = await d.getDirectoryHandle(x, { create: true }); return; }
+  await NAS.mkdir({ ...STORES.nas.cfg(), rel });
+}
+function bakSummary(data) { const c = data?.c || {}; const n = k => Object.values(c[k] || {}).filter(x => !x.del).length; return { likes: n('likes'), pl: n('pl'), edits: n('edits'), hist: (data?.history || []).length }; }
+async function backupSync(rel, txt, remote, forceName) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!forceName && localStorage.getItem('music-bakday') === today) return;
+  const d = new Date(), week = Math.floor(d / 6048e5) % 4;
+  const dir = bakDir(rel); await syncMkdir(dir);
+  const idxRel = dir + '/indice.json'; let idx = {};
+  try { const t = await syncRead(idxRel); idx = t ? JSON.parse(t) : {}; } catch {}
+  const names = forceName ? [forceName] : ['Music-datos-' + DAYS_ES[d.getDay()] + '.json', ...(d.getDay() === 1 || !Object.keys(idx).some(n => n.includes('semana')) ? ['Music-datos-semana-' + (week + 1) + '.json'] : [])];
+  for (const n of names) { await syncWrite(dir + '/' + n, txt); idx[n] = { at: Date.now(), dataAt: remote?.updated || 0, dev: DEV, ...bakSummary(remote) }; }
+  await syncWrite(idxRel, JSON.stringify(idx));
+  if (!forceName) localStorage.setItem('music-bakday', today);
+}
+function openBackups() {
+  if (!syncAvailable()) return toast('Solo con la música en la carpeta del PC o en el Synology');
+  const rel = syncRel(), dir = bakDir(rel);
+  $('#shT').textContent = 'Copias de seguridad'; $('#shS').textContent = 'De tus Me gusta, playlists, ediciones y estadísticas';
+  $('#shList').innerHTML = '<div class="muted" style="padding:10px">Buscando copias…</div>';
+  $('#shFoot').innerHTML = '<button class="btn ghost" data-sh="now">Hacer una copia ahora</button><span style="flex:1"></span><button class="btn ghost" data-sh="cancel">Cerrar</button>';
+  const fmt = t => new Date(t).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const load = async () => {
+    let idx = {}; try { const t = await syncRead(dir + '/indice.json'); idx = t ? JSON.parse(t) : {}; } catch {}
+    const list = Object.entries(idx).sort((a, b) => (b[1].dataAt || b[1].at) - (a[1].dataAt || a[1].at));
+    $('#shList').innerHTML = list.length ? list.map(([n, m]) => `<div class="ar-item" style="grid-template-columns:minmax(0,1fr) auto;margin:0 6px 6px"><div class="ar-txt"><b>${esc(fmt(m.dataAt || m.at))}</b><div class="muted">${plural(m.likes || 0, 'me gusta', 'me gusta')} · ${plural(m.pl || 0, 'playlist', 'playlists')} · ${plural(m.edits || 0, 'edición', 'ediciones')} · ${plural(m.hist || 0, 'escucha', 'escuchas')}</div><div class="muted" style="font-size:12px">${esc(n)}</div></div><button class="btn ghost" data-sh="r:${esc(n)}">Restaurar</button></div>`).join('')
+      : `<p class="muted" style="padding:6px 10px">Todavía no hay copias. Se hace una al día automáticamente, en la carpeta <b>${esc(dir)}</b>.</p>`;
+  };
+  $('#shList').onclick = $('#shFoot').onclick = async e => {
+    const b = e.target.closest('[data-sh]'); if (!b) return; e.stopPropagation();
+    const k = b.dataset.sh;
+    if (k === 'cancel') return closeSheet();
+    if (k === 'now') { try { const t = await syncRead(rel); if (!t) return toast('Aún no hay datos que copiar'); await backupSync(rel, t, JSON.parse(t), 'Music-datos-manual.json'); toast('Copia hecha'); load(); } catch (er) { toast('No se pudo: ' + (er.message || er)); } return; }
+    if (k.startsWith('r:')) {
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '¿Seguro? Pulsa otra vez'; return; }
+      b.disabled = true; b.textContent = 'Restaurando…';
+      try { await restoreBackup(rel, dir + '/' + k.slice(2)); closeSheet(); toast('Datos restaurados. En el otro dispositivo se aplicará al sincronizar.'); }
+      catch (er) { toast('No se pudo restaurar: ' + (er.message || er)); b.disabled = false; b.textContent = 'Restaurar'; b.classList.remove('armed'); }
+    }
+  };
+  $('#sheet').classList.add('open'); load();
+}
+async function restoreBackup(rel, bakRel) {
+  const bt = await syncRead(bakRel); if (!bt) throw new Error('No encuentro la copia');
+  const bak = JSON.parse(bt), now = Date.now();
+  const curT = await syncRead(rel); const cur = curT ? JSON.parse(curT) : null;
+  if (curT) await backupSync(rel, curT, cur, 'Music-datos-antes-de-restaurar.json');
+  // Todo lo de la copia pasa a ser "lo último"; lo que no estaba en la copia se marca como borrado para que el otro dispositivo también lo quite
+  const c = {};
+  for (const coll of new Set([...Object.keys(bak.c || {}), ...Object.keys(cur?.c || {})])) {
+    c[coll] = {};
+    for (const [k, v] of Object.entries(bak.c?.[coll] || {})) c[coll][k] = v.del ? { del: 1, mt: now } : { v: v.v, mt: now };
+    for (const k of Object.keys(cur?.c?.[coll] || {})) if (!c[coll][k]) c[coll][k] = { del: 1, mt: now };
+  }
+  const data = { app: 'Music', v: 1, updated: now, c, plays: bak.plays || {}, history: bak.history || [] };
+  await syncWrite(rel, JSON.stringify(data));
+  const merged = {}, seen = {};
+  for (const coll of Object.keys(c)) { merged[coll] = {}; seen[coll] = {}; for (const [k, v] of Object.entries(c[coll])) if (!v.del) { merged[coll][k] = v.v; seen[coll][k] = stable(v.v); } }
+  for (const coll of ['likes', 'pl', 'fol', 'edits', 'img']) merged[coll] ||= {};
+  syncApply(merged);
+  S.history = data.history; S.plays = { ...data.plays }; S.syncSeen = seen; S.syncPlays = { ...data.plays };
+  S.syncInfo = { at: now, rel, err: null, wrote: true };
+  for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
+  await loadLibrary(); route.keepScroll = true; route(); renderPlayer();
+}
+
 /* Lista de canciones de cada dispositivo (Music-canciones-pc.json / -movil.json), para comparar */
 const DEV = NATIVE ? 'movil' : 'pc', OTHER = NATIVE ? 'pc' : 'movil';
 const listRel = (rel, dev) => rel.replace(SYNC_FILE, 'Music-canciones-' + dev + '.json');
@@ -3331,7 +3522,7 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     const needWrite = !remote || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {
-      if (await syncCanWrite()) { await syncWrite(rel, JSON.stringify(data)); wrote = true; }
+      if (await syncCanWrite()) { if (txt) await backupSync(rel, txt, remote).catch(e => console.warn('Copia', e)); await syncWrite(rel, JSON.stringify(data)); wrote = true; }
       else noPerm = true;
     }
     if (noPerm && !remote) { S.syncInfo = { at: now, rel, err: 'perm' }; save('syncInfo'); return false; }
@@ -3511,6 +3702,77 @@ function flashTrack(id) {
   row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tr-flash'); setTimeout(() => row.classList.remove('tr-flash'), 2600);
 }
 
+/* =========================================================
+   NOVEDADES DE TUS ARTISTAS (Deezer): lanzamientos recientes y álbumes que te faltan
+   ========================================================= */
+const NEWS_DAYS = 90;
+function newsArtists() { return [...L.artists.values()].map(a => [a, artistSongs(a).length]).filter(([a, n]) => n >= 3 && !VARIOUS.has(norm(a.name))).sort((x, y) => y[1] - x[1]).map(x => x[0]); }
+function haveRelease(a, r) {
+  const t = cleanTitle(r.title);
+  for (const al of L.albums.values()) if (al.artists.some(n => sameArtist(n, a.name)) && cleanTitle(al.title) === t) return true;
+  if (r.type !== 'album') for (const id of a.tracks) if (cleanTitle(L.tracks.get(id)?.title || '') === t) return true;
+  return false;
+}
+async function deezerAlbums(a) {
+  const c = S.dzAlb[a.id]; if (c && Date.now() - c.t < 5 * 864e5) return c.list;
+  const dz = await deezerFind(a);
+  if (!dz) { if (S.dz[a.id]?.none) { S.dzAlb[a.id] = { t: Date.now(), list: [] }; return []; } throw new Error('Deezer no responde'); }
+  const d = await jsonp('https://api.deezer.com/artist/' + dz.id + '/albums?output=jsonp&limit=100');
+  const list = (d.data || []).map(x => ({ id: x.id, title: x.title, date: x.release_date || '', type: x.record_type || 'album', cover: x.cover_medium || '', link: x.link || ('https://www.deezer.com/album/' + x.id) }));
+  S.dzAlb[a.id] = { t: Date.now(), list }; return list;
+}
+let newsRun = { on: false, done: 0, total: 0 };
+async function runNews({ quiet = false } = {}) {
+  if (newsRun.on) { if (!quiet) newsRun.on = false; return; }
+  const todo = newsArtists().filter(a => !S.dzAlb[a.id] || Date.now() - S.dzAlb[a.id].t >= 5 * 864e5);
+  if (!todo.length) { if (!quiet) toast('Novedades al día'); return; }
+  newsRun = { on: true, done: 0, total: todo.length, quiet }; drawNewsRun();
+  for (const a of todo) {
+    if (!newsRun.on) break;
+    try { await deezerAlbums(a); } catch {}
+    newsRun.done++; drawNewsRun();
+    if (newsRun.done % 15 === 0) { S.dzAlb = { ...S.dzAlb }; save('dzAlb'); }
+    await sleep(300);
+  }
+  const stopped = !newsRun.on; newsRun.on = false; S.dzAlb = { ...S.dzAlb }; save('dzAlb'); localStorage.setItem('music-newsrun', Date.now());
+  if (/^#\/(novedades|inicio|artista)|^#?\/?$/.test(location.hash)) { route.keepScroll = true; route(); }
+  if (!quiet) toast(stopped ? 'Búsqueda parada' : 'Novedades actualizadas');
+}
+function drawNewsRun() { const e = $('#newsRun'); if (e) e.innerHTML = newsRunHTML(); }
+function newsRunHTML() {
+  if (newsRun.on) return `<div style="height:6px;background:var(--panel);border-radius:6px;overflow:hidden;margin:6px 0 10px"><i style="display:block;height:100%;width:${newsRun.total ? newsRun.done / newsRun.total * 100 : 0}%;background:var(--acc)"></i></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:13px">Mirando en Deezer… ${newsRun.done}/${newsRun.total} artistas</span><button class="btn ghost" data-act="newsRun">Parar</button></div>`;
+  const n = newsArtists(), done = n.filter(a => S.dzAlb[a.id]).length, last = +localStorage.getItem('music-newsrun') || 0;
+  return `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="newsRun">${done ? 'Buscar novedades' : 'Buscar en Deezer'}</button><span class="muted" style="font-size:13px">${done} de ${n.length} artistas mirados${last ? ' · última vez ' + new Date(last).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : ''} · se actualiza sola una vez al día</span></div>`;
+}
+function newsData() {
+  const cut = new Date(Date.now() - NEWS_DAYS * 864e5).toISOString().slice(0, 10), recent = [], missing = [];
+  for (const a of newsArtists()) {
+    const c = S.dzAlb[a.id]; if (!c) continue; const seen = new Set();
+    for (const r of c.list) {
+      const k = cleanTitle(r.title) + '|' + r.type; if (seen.has(k)) continue; seen.add(k);
+      const have = haveRelease(a, r);
+      if (r.date >= cut) recent.push({ ...r, artist: a, have });
+      else if (r.type === 'album' && !have) missing.push({ ...r, artist: a });
+    }
+  }
+  recent.sort((x, y) => y.date.localeCompare(x.date));
+  const uniq = []; for (const r of recent) if (!uniq.some(u => u.id === r.id)) uniq.push(r);
+  return { recent: uniq, missing };
+}
+const TYPE_ES = { album: 'Álbum', single: 'Single', ep: 'EP', compile: 'Recopilatorio' };
+const fmtDate = d => d ? new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+function releaseCard(r, showArtist = true) {
+  return `<a class="card relcard" href="${esc(r.link)}" target="_blank" rel="noopener" title="Abrir en Deezer"><div class="art"><img src="${esc(r.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div><b>${esc(r.title)}</b><small>${showArtist ? esc(r.artist.name) + ' · ' : ''}${TYPE_ES[r.type] || 'Álbum'}${r.date ? ' · ' + esc(fmtDate(r.date)) : ''}</small>${r.have ? '<span class="relhave">La tienes</span>' : ''}</a>`;
+}
+V.novedades = () => {
+  const { recent, missing } = newsData();
+  const byArtist = new Map(); for (const r of missing) (byArtist.get(r.artist.id) || byArtist.set(r.artist.id, []).get(r.artist.id)).push(r);
+  return `<h1 class="big">Novedades</h1>
+    <div class="panel"><p class="muted" style="margin-top:0">Lanzamientos de los últimos ${NEWS_DAYS} días de los artistas que más tienes (3 canciones o más) y los álbumes suyos que te faltan, según Deezer. Toca uno para abrirlo en Deezer.</p><div id="newsRun">${newsRunHTML()}</div></div>
+    ${recent.length ? `<h2>Lanzamientos recientes <span class="muted" style="font-size:14px;font-weight:600">${recent.filter(r => !r.have).length} que no tienes</span></h2><div class="grid">${recent.map(r => releaseCard(r)).join('')}</div>` : `<div class="empty">${Object.keys(S.dzAlb).length ? 'Ningún lanzamiento reciente de tus artistas.' : 'Pulsa «Buscar en Deezer» para ver las novedades.'}</div>`}
+    ${byArtist.size ? `<h2>Álbumes que te faltan <span class="muted" style="font-size:14px;font-weight:600">${missing.length}</span></h2>${[...byArtist.values()].map(list => `<h3 style="margin:18px 0 8px"><a href="#/artista/${enc(list[0].artist.id)}" style="color:inherit">${esc(list[0].artist.name)}</a> <span class="muted" style="font-size:13px;font-weight:500">${list.length}</span></h3><div class="row-scroll">${list.sort((x, y) => y.date.localeCompare(x.date)).map(r => releaseCard(r, false)).join('')}</div>`).join('')}` : ''}`;
+};
+
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 
@@ -3537,10 +3799,12 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
   renderPlayer(); route();
   syncSource({ quiet: true });
   setTimeout(() => checkUpdate(), 3000);
+  setTimeout(() => { if (L.tracks.size && Date.now() - (+localStorage.getItem('music-newsrun') || 0) > 864e5) runNews({ quiet: true }); }, 20000);
   // Al volver de los ajustes de Android (permiso de archivos) o a la pestaña, se vuelve a mirar la carpeta
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || importing) return;
     if (updPending) { updPending = false; installUpdate(); return; }
+    autoLikesSoon();
     checkUpdate();
     if (!waitingGrant && syncAvailable() && Date.now() - (S.syncInfo?.at || 0) > 60000) cloudSync({ quiet: true });
     if (waitingGrant) { waitingGrant = false; renderBanner(); fillSourcePanel(); if ((await store.status()) === 'ok' && S.devicePath) syncSource(); else if ((await store.status()) === 'none') openPicker(''); }
