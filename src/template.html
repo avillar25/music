@@ -1178,9 +1178,8 @@ async function syncSource({ quiet = false, force = false } = {}) {
   catch (e) { busyHide(); toast('No puedo leer la carpeta: ' + (e.message || e)); return; }
   busyHide();
   await scanEntries(entries, { prune: true, quiet, force });
-  cloudSync({ quiet: true });
+  cloudSync({ quiet: true }).finally(() => setTimeout(() => fillDurations(), 1500));
   autoLikesSoon();
-  setTimeout(fillDurations, 4000);
 }
 function rankImg(p) { const n = norm(stripExt(baseName(p))); const i = COVER_NAMES.indexOf(n); return i < 0 ? 99 : i; }
 
@@ -3391,7 +3390,7 @@ async function restoreBackup(rel, bakRel) {
     for (const [k, v] of Object.entries(bak.c?.[coll] || {})) c[coll][k] = v.del ? { del: 1, mt: now } : { v: v.v, mt: now };
     for (const k of Object.keys(cur?.c?.[coll] || {})) if (!c[coll][k]) c[coll][k] = { del: 1, mt: now };
   }
-  const data = { app: 'Music', v: 1, updated: now, c, plays: bak.plays || {}, history: bak.history || [] };
+  const data = { app: 'Music', v: 1, updated: now, c, plays: bak.plays || {}, history: bak.history || [], dur: { ...(bak.dur || {}), ...(cur?.dur || {}) } };
   await syncWrite(rel, JSON.stringify(data));
   const merged = {}, seen = {};
   for (const coll of Object.keys(c)) { merged[coll] = {}; seen[coll] = {}; for (const [k, v] of Object.entries(c[coll])) if (!v.del) { merged[coll][k] = v.v; seen[coll][k] = stable(v.v); } }
@@ -3537,8 +3536,14 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     const plays = remote ? { ...(remote.plays || {}) } : {};
     if (!remote) Object.assign(plays, S.plays); else for (const [id, n] of Object.entries(S.plays)) { const d = n - (S.syncPlays[id] || 0); if (d > 0) plays[id] = (plays[id] || 0) + d; }
     const histChanged = history.length !== S.history.length, playsChanged = stable(plays) !== stable(S.plays);
-    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history };
-    const needWrite = !remote || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
+    // Duraciones: se comparten para que el otro dispositivo no tenga que medirlas
+    const dur = { ...(remote?.dur || {}) }; let durNew = false, durGot = 0;
+    for (const t of L.tracks.values()) if (t.duration > 0 && !(dur[t.id] > 0)) { dur[t.id] = Math.round(t.duration * 10) / 10; durNew = true; }
+    const durW = [];
+    for (const [id, d] of Object.entries(remote?.dur || {})) { const t = L.tracks.get(id); if (t && !(t.duration > 0) && d > 0) { t.duration = d; durGot++; durW.push(DB.get('tracks', id).then(r => { if (r) { r.duration = d; return DB.put('tracks', id, r); } })); } }
+    await Promise.all(durW).catch(() => {});
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur };
+    const needWrite = !remote || durNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {
       if (await syncCanWrite()) { if (txt) await backupSync(rel, txt, remote).catch(e => console.warn('Copia', e)); await syncWrite(rel, JSON.stringify(data)); wrote = true; }
@@ -3551,7 +3556,7 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     S.syncPlays = noPerm ? { ...(remote.plays || {}) } : { ...plays };
     S.syncInfo = { at: now, rel, err: noPerm ? 'perm' : null, wrote };
     for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
-    if (changedLocal || histChanged || playsChanged) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
+    if (changedLocal || histChanged || playsChanged || durGot) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
     if (!noPerm) writeTrackList(rel).catch(() => {});
     if (manual) toast(noPerm ? 'Leído, pero falta permiso para guardar en la carpeta' : 'Sincronizado');
     else if (changedLocal && !quiet) toast('Datos actualizados desde el otro dispositivo');
@@ -3872,8 +3877,8 @@ let durRun = false, durTodo = [], durDone = 0;
 /* prio: canciones del álbum o playlist que tienes abierto, que se calculan antes que el resto */
 async function fillDurations(prio) {
   if (!store || (store.id !== 'nas' && store.id !== 'folder')) return;
-  const miss = S.durMiss2 || {};
-  const need = t => t && !(t.duration > 0) && t.src && !miss[t.id];
+  const miss = S.durMiss2 || {}, ago = Date.now() - 3 * 864e5;
+  const need = t => t && !(t.duration > 0) && t.src && !(miss[t.id] > ago);
   if (prio?.length) { const ps = prio.map(id => L.tracks.get(id)).filter(need); durTodo = [...ps, ...durTodo.filter(t => !ps.includes(t))]; }
   if (durRun) return;
   if (!prio) durTodo = [...L.tracks.values()].filter(need);
@@ -3891,7 +3896,7 @@ async function fillDurations(prio) {
           let d = await durationOf(get, size, t.src);
           if (!(d > 1) && sid === 'folder') d = await probeDuration(await STORES.folder.file(t.src)).catch(() => 0);
           if (d > 1 && d < 36000) { t.duration = d; const r = await DB.get('tracks', t.id); if (r) { r.duration = d; await DB.put('tracks', t.id, r); } }
-          else miss[t.id] = 1;
+          else miss[t.id] = Date.now();
         } catch {}
         durDone = ++done;
         const open = prio && !todo.some(x => prio.includes(x.id));
@@ -3901,6 +3906,7 @@ async function fillDurations(prio) {
     await Promise.all([worker(), worker(), worker()]);
   } finally {
     durRun = false; fillDurations._shown = false; S.durMiss2 = { ...miss }; save('durMiss2'); await loadLibrary(); route.keepScroll = true; route();
+    if (done) syncSoon(); // comparte las duraciones nuevas con el otro dispositivo
     if (durTodo.length) setTimeout(() => fillDurations(), 500);
   }
 }

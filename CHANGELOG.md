@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.18.3
+- Las duraciones se comparten entre el PC y el móvil en Music-datos.json: lo que mide un dispositivo lo recibe el otro sin tener que volver a medirlo.
+- Las canciones que no se pudieron medir se vuelven a intentar a los 3 días, en vez de darlas por perdidas.
+
 ## v2.18.2
 - Duraciones: al abrir un álbum o una playlist sin duraciones, se calculan las suyas al momento, antes que el resto de la biblioteca (que sigue en segundo plano).
 
