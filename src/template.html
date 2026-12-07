@@ -1524,6 +1524,7 @@ function closePlayer() {
 }
 function setShuffle(on) {
   S.shuffle = on; save('shuffle');
+  applyVolume(true);
   if (P.cur) { const rest = P.base.filter(x => x !== P.cur); P.list = on ? [P.cur, ...shuffled(rest)] : P.base.slice(); P.pos = P.list.indexOf(P.cur); saveSession(); renderQueue(); }
   renderPlayer();
 }
@@ -2262,7 +2263,7 @@ function normPanel() {
   const m = normMode(), n = Object.keys(S.loud).length, tot = L.tracks.size;
   const opt = (v, t, d) => `<label class="normopt ${m === v ? 'on' : ''}"><input type="radio" name="norm" value="${v}" ${m === v ? 'checked' : ''}><div><b>${t}</b><small>${d}</small></div></label>`;
   return `<div class="panel"><b>Igualar el volumen</b><div class="muted" style="font-size:13px;margin:2px 0 10px">Para no tener que tocar el volumen entre canciones: las que suenan más fuerte se bajan para igualarlas con el resto.</div>
-    <div class="normopts">${opt('track', 'Por canción', 'Todas al mismo nivel. Lo mejor para aleatorio y playlists.')}${opt('album', 'Por álbum', 'Respeta las diferencias entre canciones del mismo disco.')}${opt('off', 'Desactivado', 'Cada canción suena tal cual viene.')}</div>
+    <div class="normopts">${opt('auto', 'Automático', 'Escuchando un álbum en orden respeta los cambios de volumen del disco; en aleatorio, playlists o Me gusta iguala cada canción.')}${opt('off', 'Desactivado', 'Cada canción suena tal cual viene.')}</div>
     <div class="muted" style="font-size:12.5px;margin-top:10px">${n} de ${tot} canciones medidas. Cada canción se mide sola la primera vez que suena (o cuando va a sonar a continuación) y se comparte con el otro dispositivo.${store?.id === 'nas' ? ' En el móvil se mide cuando la canción ya está en la caché o descargada.' : ''}</div></div>`;
 }
 function syncPanel() {
@@ -3954,7 +3955,9 @@ V.recientes = () => { const ids = recentSongs(); return `<div class="kicker">Bib
    - Se aplica bajando el volumen de las canciones más fuertes (nunca se sube por encima del tuyo).
    ========================================================= */
 const NORM_TARGET = -14;
-const normMode = () => localStorage.getItem('music-norm') || 'track';
+const normMode = () => localStorage.getItem('music-norm') === 'off' ? 'off' : 'auto';
+/* Automático: por álbum si escuchas un álbum en orden; por canción en aleatorio, playlists, Me gusta, radio… */
+const normByAlbum = () => /^album:/.test(P.ctx || '') && !S.shuffle;
 function trackLufs(t) { const v = S.loud[t.id]; return v != null ? v : (t.rgLufs != null ? t.rgLufs : null); }
 function albumLufs(t) {
   const a = L.albums.get(t.albumKey); if (!a || !a.tracks.includes(t.id)) return trackLufs(t);
@@ -3963,7 +3966,7 @@ function albumLufs(t) {
 }
 function normGain(id) {
   const t = L.tracks.get(id), mode = normMode(); if (!t || mode === 'off') return 1;
-  const l = mode === 'album' ? albumLufs(t) : trackLufs(t); if (l == null) return 1;
+  const l = normByAlbum() ? albumLufs(t) : trackLufs(t); if (l == null) return 1;
   return Math.min(1, Math.pow(10, (NORM_TARGET - l) / 20));
 }
 let volRamp = null;

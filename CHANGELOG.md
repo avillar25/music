@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.20.1
+- Igualar el volumen: ahora solo hay «Automático» o «Desactivado». En automático, si escuchas un álbum en orden se respetan los cambios de volumen del disco, y en aleatorio, playlists, Me gusta o radio se iguala cada canción.
+
 ## v2.20.0
 - Igualar el volumen (Ajustes → Sonido): por canción, por álbum o desactivado. Las canciones que suenan más fuerte se bajan para que todas suenen parecido (objetivo -14 LUFS, como Spotify).
 - Cada canción se mide sola la primera vez que suena, y la siguiente de la cola se mide antes de que empiece. También se usan las etiquetas ReplayGain si el archivo las tiene.
