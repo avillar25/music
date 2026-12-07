@@ -231,6 +231,9 @@ body.qdragging #npIn,body.qdragging .qbody{touch-action:none}
 .relcard{position:relative;text-decoration:none;color:inherit}
 .relcard .art{overflow:hidden}.relcard .art img{width:100%;height:100%;object-fit:cover;display:block}
 .relhave{position:absolute;top:10px;left:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#000a;color:#fff}
+.normopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.normopt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--panel2);cursor:pointer;border:1px solid transparent}
+.normopt.on{border-color:var(--acc)}.normopt input{accent-color:var(--acc);margin-top:3px}.normopt b{display:block;font-size:14px}.normopt small{color:var(--mute);font-size:12.5px;line-height:1.35}
 .lib-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .lib-links .panel{display:flex;align-items:center;gap:12px;margin:0;min-width:0}
 .lib-links .panel>div{min-width:0}.lib-links .panel .muted{font-size:13px}.lib-links .panel>span{margin-left:auto}
@@ -835,7 +838,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1066,6 +1069,11 @@ function numsFromName(fname) {
   return m ? { track: +m[1] } : {};
 }
 const discFromDir = dir => { const m = String(dir || '').split('/').pop().match(/^(?:cd|dis[ck]o?|disk)\s*[-_]?\s*(\d+)/i); return m ? +m[1] : 0; };
+/* ReplayGain (TXXX:REPLAYGAIN_TRACK_GAIN = «-7.3 dB»); referencia de ReplayGain 2 = -18 LUFS */
+function rgFromId3(g) {
+  for (const f of [].concat(g.TXXX || [])) { const d = f?.data || f; if (d && /replaygain_track_gain/i.test(d.user_description || '')) { const v = parseFloat(d.data); if (isFinite(v)) return v; } }
+  return undefined;
+}
 function readTags(file) {
   return new Promise(res => {
     if (!window.jsmediatags) return res({});
@@ -1076,7 +1084,7 @@ function readTags(file) {
           title: tagVal(g, 'title'), artist: tagVal(g, 'artist'), album: tagVal(g, 'album'),
           albumArtist: tagVal(g, 'TPE2', 'aART', 'ALBUMARTIST', 'ALBUM ARTIST', 'albumartist'),
           track: tagVal(g, 'track', 'TRCK', 'trkn'), disc: tagVal(g, 'TPOS', 'disk', 'DISCNUMBER'),
-          year: tagVal(g, 'year', 'TYER', 'TDRC', '©day', 'DATE'), genre: tagVal(g, 'genre'), picture: g.picture || null }); },
+          year: tagVal(g, 'year', 'TYER', 'TDRC', '©day', 'DATE'), genre: tagVal(g, 'genre'), picture: g.picture || null, rg: rgFromId3(g) }); },
         onError: () => { clearTimeout(to); res({}); },
       });
     } catch { clearTimeout(to); res({}); }
@@ -1201,6 +1209,7 @@ async function importTrack(x, coverDone, copy) {
       tags.track = vc.TRACKNUMBER || vc.TRACK || tags.track; tags.disc = vc.DISCNUMBER || vc.DISC || tags.disc;
       tags.year = vc.DATE || vc.YEAR || vc.ORIGINALDATE || tags.year; tags.genre = vc.GENRE || tags.genre;
       if (vc.picture && !tags.picture) tags.picture = vc.picture;
+      const rg = parseFloat(vc.REPLAYGAIN_TRACK_GAIN); if (isFinite(rg)) tags.rg = rg;
     }
   }
   let title = tags.title, artist = tags.artist, albumArtist = tags.albumArtist, album = tags.album, group = null;
@@ -1235,7 +1244,7 @@ async function importTrack(x, coverDone, copy) {
     id: c.path, path: c.path, src: copy ? c.path : rel, sig: sigOf(x), scanV: SCAN_V, section: c.section, group, title, artist, albumArtist, album: album || '',
     track: parseInt(tags.track) || numsFromName(fname).track || 0, disc: parseInt(tags.disc) || numsFromName(fname).disc || discFromDir(dirOf(c.path)) || 1,
     year: (String(tags.year || '').match(/\d{4}/) || [''])[0], genre: tags.genre || '',
-    duration, picKey, dir: dirOf(c.path), size: file.size, mtime: x.mtime || 0, added: Date.now(),
+    duration, picKey, dir: dirOf(c.path), size: file.size, mtime: x.mtime || 0, added: Date.now(), rgLufs: isFinite(tags.rg) ? Math.round((-18 - tags.rg) * 10) / 10 : undefined,
   };
   const old = await DB.get('tracks', c.path); if (old) tr.added = old.added;
   await DB.put('tracks', c.path, tr);
@@ -1462,6 +1471,8 @@ async function loadCurrent(autoplay) {
   if (P.url?.startsWith('blob:')) URL.revokeObjectURL(P.url); P.url = url;
   audio.src = url;
   P.fellBack = false;
+  applyVolume();
+  measureSoon(id); const nxId = P.list[P.pos + 1]; if (nxId) setTimeout(() => measureSoon(nxId), 8000);
   if (autoplay) { try { await audio.play(); } catch (e) { if (e?.name === 'NotAllowedError') toast('Pulsa ▶ para escuchar'); } }
   S.plays[id] = (S.plays[id] || 0) + (autoplay ? 1 : 0); save('plays');
   if (autoplay) { const rc = (P.ctx || 'tr:' + id).replace(/\|mg$/, ''); S.recents = [rc, ...S.recents.filter(x => x !== rc)].slice(0, 24); save('recents'); }
@@ -1620,7 +1631,7 @@ function renderTime() {
   }
   $('#miniProg').style.width = pct + '%';
 }
-function renderVol() { const v = audio.muted ? 0 : audio.volume; $('#vol').value = v * 100; $('#vol').style.setProperty('--p', v * 100 + '%'); $('#bVol').innerHTML = ic(v === 0 ? 'mute' : 'vol'); }
+function renderVol() { const v = audio.muted ? 0 : (S.volume ?? 1); $('#vol').value = v * 100; $('#vol').style.setProperty('--p', v * 100 + '%'); $('#bVol').innerHTML = ic(v === 0 ? 'mute' : 'vol'); }
 function markPlaying() { document.querySelectorAll('.tr').forEach(r => r.classList.toggle('playing', r.dataset.id === P.cur)); }
 
 function queueRow(id, i, offset, upcoming) {
@@ -2197,6 +2208,7 @@ V.ajustes = () => {
     <p class="muted" style="font-size:13px">El estilo se guarda en cada dispositivo. «Color del disco» cambia de colores con cada canción que suena.</p>
     <h2>Sincronizar PC y móvil</h2>
     ${syncPanel()}
+    <h2>Sonido</h2>${normPanel()}
     ${canDownload() ? `<h2>Sin conexión</h2>${autoLikesPanel()}` : ''}
     ${UPD ? `<h2>Actualizaciones</h2>${updPanel()}` : ''}
     <h2>Más</h2>
@@ -2246,6 +2258,13 @@ function renderUpd() {
   bar.innerHTML = `<span>Nueva versión <b>${esc(UP.tag)}</b></span><button class="btn" data-act="updInstall" ${UP.state === 'downloading' ? 'disabled' : ''}>${UP.state === 'downloading' ? UP.pct + '%' : 'Actualizar'}</button><button class="iconbtn" data-act="updHide" title="Ahora no">✕</button>`;
 }
 if (UPD) UPD.addListener?.('progress', e => { UP.pct = e.pct; renderUpd(); });
+function normPanel() {
+  const m = normMode(), n = Object.keys(S.loud).length, tot = L.tracks.size;
+  const opt = (v, t, d) => `<label class="normopt ${m === v ? 'on' : ''}"><input type="radio" name="norm" value="${v}" ${m === v ? 'checked' : ''}><div><b>${t}</b><small>${d}</small></div></label>`;
+  return `<div class="panel"><b>Igualar el volumen</b><div class="muted" style="font-size:13px;margin:2px 0 10px">Para no tener que tocar el volumen entre canciones: las que suenan más fuerte se bajan para igualarlas con el resto.</div>
+    <div class="normopts">${opt('track', 'Por canción', 'Todas al mismo nivel. Lo mejor para aleatorio y playlists.')}${opt('album', 'Por álbum', 'Respeta las diferencias entre canciones del mismo disco.')}${opt('off', 'Desactivado', 'Cada canción suena tal cual viene.')}</div>
+    <div class="muted" style="font-size:12.5px;margin-top:10px">${n} de ${tot} canciones medidas. Cada canción se mide sola la primera vez que suena (o cuando va a sonar a continuación) y se comparte con el otro dispositivo.${store?.id === 'nas' ? ' En el móvil se mide cuando la canción ya está en la caché o descargada.' : ''}</div></div>`;
+}
 function syncPanel() {
   const i = S.syncInfo || {};
   if (!syncAvailable()) return `<div class="panel"><p class="muted" style="margin:0;font-size:14px">Se sincroniza cuando la música se lee de una carpeta del PC (por ejemplo la unidad de red del Synology) o del Synology por WebDAV en el móvil. Me gusta, playlists, carpetas, ediciones, carátulas, fotos y estadísticas se guardan en <b>${SYNC_FILE}</b>, junto a Albumes y Playlists.</p></div>`;
@@ -2299,6 +2318,7 @@ function bindView() {
    Eventos
    ========================================================= */
 document.addEventListener('change', e => {
+  if (e.target.matches('input[name=norm]')) { localStorage.setItem('music-norm', e.target.value); applyVolume(true); if (e.target.value !== 'off' && P.cur) measureSoon(P.cur); route.keepScroll = true; route(); return; }
   if (e.target.matches('[data-autolikes]')) { localStorage.setItem('music-autolikes', e.target.checked ? '1' : '0'); if (e.target.checked) { toast('Descargando tus Me gusta en segundo plano'); setTimeout(autoLikes, 300); } route.keepScroll = true; route(); }
   if (e.target.matches('[data-autolikesdata]')) { localStorage.setItem('music-autolikes-data', e.target.checked ? '1' : '0'); if (e.target.checked) setTimeout(autoLikes, 300); }
 });
@@ -2449,7 +2469,7 @@ addEventListener('hashchange', route);
 
 /* Barra de progreso y volumen */
 bindSeek($('#seek'));
-$('#vol').addEventListener('input', e => { audio.muted = false; audio.volume = e.target.value / 100; S.volume = audio.volume; save('volume'); renderVol(); });
+$('#vol').addEventListener('input', e => { audio.muted = false; S.volume = e.target.value / 100; applyVolume(); save('volume'); renderVol(); });
 
 /* Teclado */
 addEventListener('keydown', e => {
@@ -3396,7 +3416,7 @@ async function restoreBackup(rel, bakRel) {
     for (const [k, v] of Object.entries(bak.c?.[coll] || {})) c[coll][k] = v.del ? { del: 1, mt: now } : { v: v.v, mt: now };
     for (const k of Object.keys(cur?.c?.[coll] || {})) if (!c[coll][k]) c[coll][k] = { del: 1, mt: now };
   }
-  const data = { app: 'Music', v: 1, updated: now, c, plays: bak.plays || {}, history: bak.history || [], dur: { ...(bak.dur || {}), ...(cur?.dur || {}) } };
+  const data = { app: 'Music', v: 1, updated: now, c, plays: bak.plays || {}, history: bak.history || [], dur: { ...(bak.dur || {}), ...(cur?.dur || {}) }, loud: { ...(bak.loud || {}), ...(cur?.loud || {}) } };
   await syncWrite(rel, JSON.stringify(data));
   const merged = {}, seen = {};
   for (const coll of Object.keys(c)) { merged[coll] = {}; seen[coll] = {}; for (const [k, v] of Object.entries(c[coll])) if (!v.del) { merged[coll][k] = v.v; seen[coll][k] = stable(v.v); } }
@@ -3548,8 +3568,12 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     const durW = [];
     for (const [id, d] of Object.entries(remote?.dur || {})) { const t = L.tracks.get(id); if (t && !(t.duration > 0) && d > 0) { t.duration = d; durGot++; durW.push(DB.get('tracks', id).then(r => { if (r) { r.duration = d; return DB.put('tracks', id, r); } })); } }
     await Promise.all(durW).catch(() => {});
-    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur };
-    const needWrite = !remote || durNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
+    const loud = { ...(remote?.loud || {}) }; let loudNew = false, loudGot = 0;
+    for (const [id, l] of Object.entries(S.loud)) if (loud[id] == null) { loud[id] = l; loudNew = true; }
+    for (const [id, l] of Object.entries(remote?.loud || {})) if (S.loud[id] == null) { S.loud[id] = l; loudGot++; }
+    if (loudGot) { S.loud = { ...S.loud }; DB.put('kv', 'loud', S.loud).catch(() => {}); applyVolume(); }
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud };
+    const needWrite = !remote || durNew || loudNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {
       if (await syncCanWrite()) { if (txt) await backupSync(rel, txt, remote).catch(e => console.warn('Copia', e)); await syncWrite(rel, JSON.stringify(data)); wrote = true; }
@@ -3922,6 +3946,85 @@ const ago = ms => { if (!ms) return ''; const d = Math.floor((Date.now() - ms) /
 const recentSongs = () => [...L.tracks.values()].sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 200).map(t => t.id);
 V.recientes = () => { const ids = recentSongs(); return `<div class="kicker">Biblioteca</div><h1 class="big">Recién agregadas</h1><p class="muted" style="margin-top:-4px">Las últimas ${ids.length} canciones que han llegado a tu carpeta, de la más nueva a la más antigua.</p>${actionsBar('recent-songs')}${trackList(ids, { ctx: 'recent-songs' })}`; };
 
+/* =========================================================
+   IGUALAR EL VOLUMEN (normalización tipo Spotify/Jellyfin)
+   - Se mide la sonoridad de cada canción (LUFS, EBU R128 simplificado) la primera vez que suena
+     o justo antes, cuando es la siguiente de la cola. También se leen las etiquetas ReplayGain si existen.
+   - Se guarda y se sincroniza con el otro dispositivo (Music-datos.json → loud).
+   - Se aplica bajando el volumen de las canciones más fuertes (nunca se sube por encima del tuyo).
+   ========================================================= */
+const NORM_TARGET = -14;
+const normMode = () => localStorage.getItem('music-norm') || 'track';
+function trackLufs(t) { const v = S.loud[t.id]; return v != null ? v : (t.rgLufs != null ? t.rgLufs : null); }
+function albumLufs(t) {
+  const a = L.albums.get(t.albumKey); if (!a || !a.tracks.includes(t.id)) return trackLufs(t);
+  let sum = 0, n = 0; for (const id of a.tracks) { const x = L.tracks.get(id); const l = x && trackLufs(x); if (l != null) { sum += Math.pow(10, l / 10); n++; } }
+  return n ? 10 * Math.log10(sum / n) : null;
+}
+function normGain(id) {
+  const t = L.tracks.get(id), mode = normMode(); if (!t || mode === 'off') return 1;
+  const l = mode === 'album' ? albumLufs(t) : trackLufs(t); if (l == null) return 1;
+  return Math.min(1, Math.pow(10, (NORM_TARGET - l) / 20));
+}
+let volRamp = null;
+function applyVolume(ramp = false) {
+  const want = Math.max(0, Math.min(1, (S.volume ?? 1) * normGain(P.cur)));
+  clearInterval(volRamp);
+  if (!ramp) { audio.volume = want; return; }
+  const from = audio.volume, steps = 20; let i = 0;
+  volRamp = setInterval(() => { i++; audio.volume = from + (want - from) * (i / steps); if (i >= steps) clearInterval(volRamp); }, 75);
+}
+async function lufsOf(blob) {
+  const raw = await blob.arrayBuffer();
+  const dec = new OfflineAudioContext(2, 1, 22050);
+  const ab = await dec.decodeAudioData(raw);
+  const ch = Math.min(2, ab.numberOfChannels);
+  const off = new OfflineAudioContext(ch, ab.length, ab.sampleRate);
+  const src = off.createBufferSource(); src.buffer = ab;
+  const shelf = off.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1500; shelf.gain.value = 4;
+  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 38; hp.Q.value = 0.5;
+  src.connect(shelf); shelf.connect(hp); hp.connect(off.destination); src.start();
+  const out = await off.startRendering();
+  const sr = out.sampleRate, seg = Math.round(sr * 0.1), nseg = Math.floor(out.length / seg);
+  const p = new Float64Array(nseg);
+  for (let c = 0; c < ch; c++) { const d = out.getChannelData(c); for (let i = 0; i < nseg; i++) { let s = 0; const o = i * seg; for (let k = 0; k < seg; k++) { const v = d[o + k]; s += v * v; } p[i] += s / seg; } }
+  const blocks = []; for (let i = 0; i + 4 <= nseg; i++) blocks.push((p[i] + p[i + 1] + p[i + 2] + p[i + 3]) / 4);
+  const L = z => -0.691 + 10 * Math.log10(z);
+  const abs = blocks.filter(z => z > 0 && L(z) > -70); if (!abs.length) return null;
+  const rel = L(abs.reduce((a, b) => a + b, 0) / abs.length) - 10;
+  const kept = abs.filter(z => L(z) > rel);
+  return Math.round(L(kept.reduce((a, b) => a + b, 0) / kept.length) * 10) / 10;
+}
+async function blobForMeasure(t) {
+  const rel = t.src || t.path;
+  if (store?.id === 'folder') return STORES.folder.file(rel);
+  if (store?.id === 'local') return STORES.local.file ? STORES.local.file(rel) : null;
+  if (store?.id === 'nas' && NAS) {
+    const r = await NAS.cached({ ...STORES.nas.cfg(), rel }).catch(() => null);
+    if (r?.path) return (await fetch(window.Capacitor.convertFileSrc('file://' + r.path))).blob();
+  }
+  return null;
+}
+const loudQ = []; let loudBusy = false;
+function measureSoon(id) { const t = L.tracks.get(id); if (!t || normMode() === 'off' || S.loud[id] != null || loudQ.includes(id)) return; loudQ.push(id); runLoud(); }
+async function runLoud() {
+  if (loudBusy) return; loudBusy = true;
+  try {
+    while (loudQ.length) {
+      const id = loudQ.shift(), t = L.tracks.get(id); if (!t || S.loud[id] != null) continue;
+      let blob = null; for (let i = 0; i < 6 && !blob; i++) { blob = await blobForMeasure(t).catch(() => null); if (!blob) await sleep(10000); } // en el móvil espera a que la canción esté en la caché
+      if (!blob) continue;
+      const l = await lufsOf(blob).catch(() => null);
+      if (l != null && isFinite(l)) {
+        S.loud = { ...S.loud, [id]: l }; DB.put('kv', 'loud', S.loud).catch(() => {});
+        if (id === P.cur && audio.currentTime < 20) applyVolume(true);
+        syncSoon();
+      }
+      await sleep(300);
+    }
+  } finally { loudBusy = false; }
+}
+
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 
@@ -3935,7 +4038,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
   else document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES[curTheme()].meta);
   if (!STORES[S.source]?.supported) S.source = defaultSource();
   store = STORES[S.source];
-  audio.volume = S.volume ?? 1;
+  applyVolume();
   await loadLibrary();
   // Recupera la cola donde la dejaste (sin reproducir)
   const s = S.session;

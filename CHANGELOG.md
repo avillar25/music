@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.20.0
+- Igualar el volumen (Ajustes → Sonido): por canción, por álbum o desactivado. Las canciones que suenan más fuerte se bajan para que todas suenen parecido (objetivo -14 LUFS, como Spotify).
+- Cada canción se mide sola la primera vez que suena, y la siguiente de la cola se mide antes de que empiece. También se usan las etiquetas ReplayGain si el archivo las tiene.
+- Las medidas se guardan y se comparten entre el PC y el móvil; la barra de volumen sigue mostrando tu volumen.
+
 ## v2.19.0
 - Inicio: «Canciones recién agregadas» (las 6 últimas, con «Ver todas» para las 200 más recientes) y «Álbumes recién agregados», con cuándo llegaron (hoy, ayer, hace 3 días…).
 - La fecha es la del archivo en tu carpeta, no la de cuando la app lo leyó; las canciones de los álbumes recién agregados no se repiten en la lista de canciones.
