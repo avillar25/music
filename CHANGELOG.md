@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.22.1
+- Revisar títulos: detecta y quita el nombre del álbum y de los artistas estén donde estén (entre paréntesis, con guion, con dos puntos o pegados al principio o al final). Si la canción se llama igual que el álbum, no se toca.
+- Los invitados («feat.», «ft.») y remezcladores se quitan del título y se añaden al campo Artistas; los remixes quedan como «(Remix)». También se quita «(Prod. …)».
+
 ## v2.22.0
 - Revisar títulos (en Biblioteca): propone dejar solo el título quitando «(Video Oficial)», «[Official Audio]», «Lyric Video», «| nombre del álbum», el artista o el álbum pegados con guion… Respeta feat., remixes, versiones y directos. Puedes retocar cada sugerencia antes de aplicarla; en el PC se puede guardar también en el MP3.
 - Revisar artistas: ahora salen también las canciones sin ningún artista. Si el título es «Artista - Canción» se sugiere ese artista; si no, puedes escribirlo tú.

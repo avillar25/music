@@ -2428,9 +2428,12 @@ document.addEventListener('click', async e => {
     const box = el.closest('[data-tiid]'), id = box.dataset.tiid, r = cleanTitleSuggestion(L.tracks.get(id)); if (!r) return;
     if (act === 'titIgnore') { S.titIgnore = { ...S.titIgnore, [id]: r.str }; save('titIgnore'); route.keepScroll = true; route(); return; }
     const v = box.querySelector('[data-tiin]').value.trim(); if (!v) return toast('El título no puede quedar vacío');
-    el.disabled = true; await applyField([{ id, str: v }], 'title');
+    el.disabled = true; if (r.artists) await applyField([{ id, str: r.artists }], 'artist'); await applyField([{ id, str: v }], 'title');
   }
-  else if (act === 'titApplyAll') { if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez'; return; } el.disabled = true; await applyField([...document.querySelectorAll('[data-tiid]')].map(b => ({ id: b.dataset.tiid, str: b.querySelector('[data-tiin]').value.trim() })).filter(r => r.str), 'title'); }
+  else if (act === 'titApplyAll') { if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez'; return; } el.disabled = true;
+    const items = [...document.querySelectorAll('[data-tiid]')].map(b => ({ id: b.dataset.tiid, str: b.querySelector('[data-tiin]').value.trim() })).filter(r => r.str);
+    const arts = items.map(r => ({ id: r.id, str: cleanTitleSuggestion(L.tracks.get(r.id))?.artists })).filter(r => r.str);
+    if (arts.length) await applyField(arts, 'artist'); await applyField(items, 'title'); }
   else if (act === 'handoffGo') handoffGo();
   else if (act === 'handoffNo') { const h = handoffOffer(); if (h) localStorage.setItem('music-handoff-no', String(h.o.at)); $('#handoffBar')?.remove(); }
   else if (act === 'backups') openBackups();
@@ -4106,44 +4109,62 @@ async function runLoud() {
    ========================================================= */
 const JUNK = /\b(v[ií]deo\s*(clip|oficial|official|musical)?|videoclip|official|oficial|lyrics?|letra|audio|visuali[sz]er|hd|hq|4k|1080p|720p|clip|mv|m\/v|explicit|expl[ií]cito|free\s*download|out\s*now|premiere|estreno)\b/i;
 function cleanTitleSuggestion(t) {
-  let x = t.title, why = [];
-  const a = t.album && norm(t.album), arts = t.artists.filter(n => !VARIOUS.has(norm(n)));
-  // ( … ) y [ … ] con basura o con el nombre del álbum
+  let x = t.title; const why = new Set(), addArt = [];
+  const arts = t.artists.filter(n => !VARIOUS.has(norm(n)));
+  const albs = [t.album, String(t.album || '').replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, ' ').trim()].filter(v => v && v.length > 1).map(norm);
+  const isAlbum = v => albs.includes(norm(v));
+  const isArtist = v => { const ns = splitArtists(v.trim()); return ns.length && ns.every(n => arts.some(m => sameArtist(m, n))); };
+  const addNames = v => { for (const n of splitArtists(v.trim())) if (n.length > 1 && !arts.some(m => sameArtist(m, n)) && !addArt.some(m => sameArtist(m, n))) addArt.push(n); };
+  // ( … ) y [ … ]: basura, álbum, artistas, feat. y productores fuera; en remixes se deja solo «(Remix)»
   x = x.replace(/\s*[\(\[\{【]([^\)\]\}】]*)[\)\]\}】]/g, (m, inner) => {
-    if (/\b(feat\.?|ft\.?|featuring|con|with|remix|rmx|mix|edit|versi[oó]n|version|en vivo|live|ac[uú]stic|acoustic|remaster|instrumental|cover|prod\.?)\b/i.test(inner) && !JUNK.test(inner.replace(/\b(prod\.?\s*by|prod\.?)\b/ig, ''))) return m;
-    if (JUNK.test(inner)) { why.push('«' + inner.trim() + '»'); return ''; }
-    if (a && norm(inner) === a) { why.push('nombre del álbum'); return ''; }
+    const i = inner.trim();
+    let f = i.match(/^(?:feat\.?|ft\.?|featuring|con|with|w\/)\s+(.+)$/i);
+    if (f) { addNames(f[1]); why.add('los artistas invitados (pasan a Artistas)'); return ''; }
+    if (/^prod\.?(\s*by)?\s+/i.test(i)) { why.add('el productor'); return ''; }
+    f = i.match(/^(.+?)\s+(remix|rmx|re-?edit|edit|bootleg|flip|rework|mix)$/i);
+    if (f && !REMIX_SKIP.test(f[1].trim())) { addNames(f[1].replace(/['’]s$/i, '')); why.add('el nombre del remezclador (pasa a Artistas)'); return ' (' + f[2][0].toUpperCase() + f[2].slice(1).toLowerCase() + ')'; }
+    if (JUNK.test(i) && !/\b(remix|mix|edit|versi[oó]n|version|en vivo|live|ac[uú]stic|acoustic|remaster|instrumental|cover)\b/i.test(i)) { why.add('«' + i + '»'); return ''; }
+    if (isAlbum(i)) { why.add('el nombre del álbum'); return ''; }
+    if (isArtist(i)) { why.add('el nombre del artista'); return ''; }
     return m;
   });
-  // « | algo» al final (canal, álbum, sello…)
-  if (/\s[|｜]\s/.test(x)) { why.push('lo que va tras «|»'); x = x.split(/\s[|｜]\s/)[0]; }
-  // «Artista - Título» o «Título - Álbum» / «Título - Video Oficial»
-  const parts = x.split(/\s+[-–—]\s+/);
-  if (parts.length >= 2) {
-    const first = parts[0], rest = parts.slice(1);
-    if (arts.some(n => sameArtist(n, first)) || splitArtists(first).every(n => arts.some(m => sameArtist(m, n)))) { why.push('el artista delante'); x = rest.join(' - '); }
-    else {
-      const keep = [first];
-      for (const seg of rest) { if (a && norm(seg) === a) why.push('nombre del álbum'); else if (JUNK.test(seg) && !/\b(remix|mix|edit|live|en vivo|versi[oó]n)\b/i.test(seg)) why.push('«' + seg.trim() + '»'); else keep.push(seg); }
-      x = keep.join(' - ');
-    }
+  // «feat. X» sin paréntesis
+  x = x.replace(/\s+(?:feat\.?|ft\.?|featuring)\s+(.+)$/i, (m, n) => { addNames(n); why.add('los artistas invitados (pasan a Artistas)'); return ''; });
+  // « | algo» (canal, álbum, sello…)
+  if (/\s[|｜]\s/.test(x)) { why.add('lo que va tras «|»'); x = x.split(/\s[|｜]\s/)[0]; }
+  // Trozos separados por « - » o «: »: fuera los que son el álbum, los artistas o basura
+  const segs = x.split(/\s+[-–—]\s+|:\s+/);
+  if (segs.length >= 2) {
+    const keep = segs.filter(seg => {
+      if (isAlbum(seg)) { why.add('el nombre del álbum'); return false; }
+      if (isArtist(seg)) { why.add('el nombre del artista'); return false; }
+      if (JUNK.test(seg) && !/\b(remix|mix|edit|live|en vivo|versi[oó]n)\b/i.test(seg)) { why.add('«' + seg.trim() + '»'); return false; }
+      return true;
+    });
+    if (keep.length && keep.length < segs.length) x = keep.join(' - ');
   }
-  x = x.replace(/\s{2,}/g, ' ').replace(/^[\s\-–|]+|[\s\-–|]+$/g, '').trim();
-  if (!x || x === t.title || S.titIgnore[t.id] === x) return null;
-  return { id: t.id, str: x, why: [...new Set(why)] };
+  // Álbum o artista pegado al principio o al final sin separador («Un Verano Sin Ti Tití Me Preguntó»)
+  for (const v of [t.album, ...arts].filter(Boolean)) {
+    const re = new RegExp('^' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+|\\s+' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
+    const y = x.replace(re, '').trim();
+    if (y && y !== x && y.length >= 2) { why.add(v === t.album ? 'el nombre del álbum' : 'el nombre del artista'); x = y; }
+  }
+  x = x.replace(/\(\s*\)|\[\s*\]/g, '').replace(/\s{2,}/g, ' ').replace(/^[\s\-–|:]+|[\s\-–|:]+$/g, '').trim();
+  if (!x || (x === t.title && !addArt.length) || S.titIgnore[t.id] === x) return null;
+  return { id: t.id, str: x, why: [...why], addArt, artists: addArt.length ? joinArtists([...arts, ...addArt]) : null };
 }
 function titleReview() { const out = []; for (const t of L.tracks.values()) { const r = cleanTitleSuggestion(t); if (r) out.push(r); } return out.sort((a, b) => L.tracks.get(a.id).artists[0].localeCompare(L.tracks.get(b.id).artists[0], 'es')); }
 V.titulos = () => {
   const list = titleReview(), fileOk = store.id === 'folder';
   return `<h1 class="big">Revisar títulos</h1>
-    <div class="panel"><p class="muted" style="margin-top:0">Canciones cuyo título lleva cosas que sobran: «(Video Oficial)», «[Official Audio]», «| nombre del álbum», el artista delante… Se respetan <i>feat.</i>, remixes, versiones y directos. Nada se cambia hasta que pulses «Aplicar».</p>
+    <div class="panel"><p class="muted" style="margin-top:0">El título debe ser solo el título: se quitan «(Video Oficial)», «[Official Audio]», el nombre del álbum y el de los artistas. Los invitados (<i>feat.</i>) y remezcladores pasan al campo Artistas; los remixes quedan como «(Remix)» y se respetan versiones y directos. Nada se cambia hasta que pulses «Aplicar».</p>
       ${fileOk ? `<label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="artToFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también en el archivo (solo MP3; el resto se guarda en la app)</label>` : `<p class="muted" style="font-size:13px;margin:0">Los cambios se guardan en la app y se sincronizan con el PC. Para escribirlos en los archivos, aplícalos desde el PC.</p>`}</div>
     ${list.length ? `<div style="display:flex;align-items:center;gap:10px;margin:18px 0 6px"><h2 style="margin:0">${plural(list.length, 'título', 'títulos')} por limpiar</h2><span style="flex:1"></span><button class="btn ghost" data-act="titApplyAll">Aplicar todos</button></div>
       <div class="artrev">${list.map(r => { const t = L.tracks.get(r.id); return `<div class="ar-item" data-tiid="${esc(r.id)}">
         ${artHTML(t.cover, t.album || t.title, '', 'note')}
         <div class="ar-txt"><a class="ar-go" href="${trackHref(r.id)}" title="Ir a la canción"><div class="muted" style="text-decoration:line-through;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.title)}</div></a>
           <input class="name ar-in" data-tiin value="${esc(r.str)}" style="margin:4px 0 2px;max-width:420px;font-weight:650">
-          <div class="muted" style="font-size:12.5px">${esc(t.artists.join(', '))}${r.why.length ? ' · quita ' + esc(r.why.join(', ')) : ''}</div></div>
+          <div class="muted" style="font-size:12.5px">${esc(t.artists.join(', '))}${r.addArt.length ? ` <span class="ar-new">+ ${esc(r.addArt.join(', '))}</span>` : ''}${r.why.length ? ' · quita ' + esc(r.why.join(', ')) : ''}</div></div>
         <div class="ar-btns"><button class="btn" data-act="titApply">Aplicar</button><button class="btn ghost" data-act="titIgnore">Ignorar</button></div></div>`; }).join('')}</div>`
       : `<div class="empty">Todos los títulos están limpios.</div>`}`;
 };
