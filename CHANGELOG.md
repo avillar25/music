@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.22.0
+- Revisar títulos (en Biblioteca): propone dejar solo el título quitando «(Video Oficial)», «[Official Audio]», «Lyric Video», «| nombre del álbum», el artista o el álbum pegados con guion… Respeta feat., remixes, versiones y directos. Puedes retocar cada sugerencia antes de aplicarla; en el PC se puede guardar también en el MP3.
+- Revisar artistas: ahora salen también las canciones sin ningún artista. Si el título es «Artista - Canción» se sugiere ese artista; si no, puedes escribirlo tú.
+
 ## v2.21.0
 - Seguir en el otro dispositivo: si estabas escuchando en el móvil y abres el PC (o al revés), aparece un aviso con la canción, el minuto y lo que queda en la cola, y con «Seguir aquí» continúas justo donde lo dejaste, con la misma cola.
 - Cada dispositivo deja apuntado qué suena al cambiar de canción, al pausar y al salir de la app; el aviso se ofrece durante 24 horas.

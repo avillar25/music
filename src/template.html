@@ -212,6 +212,8 @@ body:has(#np.open) #updBar{display:none}
 .ar-txt{min-width:0;font-size:14px;line-height:1.45}.ar-txt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ar-new{color:var(--acc);font-weight:650}
 .ar-btns{display:flex;gap:6px}
+.ar-in{display:block;width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line,#ffffff22);border-radius:8px;padding:7px 10px;font:inherit;font-size:14px}
+.ar-in:focus{outline:none;border-color:var(--acc)}
 @media (max-width:600px){.ar-item{grid-template-columns:44px minmax(0,1fr)}.ar-btns{grid-column:1/-1;justify-content:flex-end}}
 .pager-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
 .pager-head h2{margin-bottom:8px}
@@ -765,6 +767,7 @@ const I = {
   addq:'<path d="M3 5h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm14-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/>',
   nextup:'<path d="M3 5h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm11 0v6l6-3z"/>',
   grip:'<path d="M4 8h16v2H4zm0 6h16v2H4z"/>',
+  pen:'<path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/>',
   save:'<path d="M5 3h11l3 3v15H5zm2 2v4h8V5zm5 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
   note:'<path d="M9 18V6l11-2v12h-.1A3 3 0 1 1 18 13.2V7.3L11 8.6V18h-.1A3 3 0 1 1 9 15.2z"/>',
   download:'<path d="M11 4h2v8.2l3.6-3.6L18 10l-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z"/>',
@@ -844,7 +847,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -2198,6 +2201,7 @@ V.biblioteca = () => {
     <div class="lib-links"><a class="panel" href="#/estadisticas">${ic('chart')}<div><b>Estadísticas</b><div class="muted">Lo que más escuchas</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/ajustes">${ic('gear')}<div><b>Ajustes</b><div class="muted">Estilo, sincronizar y actualizar</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/revisar">${ic('artist')}<div><b>Revisar artistas</b><div class="muted">Canciones a las que les faltan artistas</div></div><span class="muted">›</span></a>
+    <a class="panel" href="#/titulos">${ic('pen')}<div><b>Revisar títulos</b><div class="muted">Quitar «video oficial», álbum y demás</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/novedades">${ic('album')}<div><b>Novedades</b><div class="muted">Lanzamientos y álbumes que te faltan</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/sincaratula">${ic('album')}<div><b>Sin carátula</b><div class="muted">${(() => { const n = [...L.albums.values()].filter(a => !a.cover).length + tracksWithoutCover().length; return n ? plural(n, 'elemento', 'elementos') + ' por completar' : 'Todo tiene carátula'; })()}</div></div><span class="muted">›</span></a></div>
     <details class="panel fold" id="srcFold" ${!L.tracks.size || srcFoldOpen ? 'open' : ''}><summary onclick="srcFoldOpen=!this.parentNode.open"><h3>Tu carpeta de música</h3><span class="muted fold-sub">${esc(srcSummary())}</span></summary>${sourcePanel()}<p class="muted" style="font-size:13px;margin:12px 0 0">Carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p></details>
@@ -2420,6 +2424,13 @@ document.addEventListener('click', async e => {
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
   else if (act === 'artRun') runArtistCheck();
+  else if (act === 'titApply' || act === 'titIgnore') {
+    const box = el.closest('[data-tiid]'), id = box.dataset.tiid, r = cleanTitleSuggestion(L.tracks.get(id)); if (!r) return;
+    if (act === 'titIgnore') { S.titIgnore = { ...S.titIgnore, [id]: r.str }; save('titIgnore'); route.keepScroll = true; route(); return; }
+    const v = box.querySelector('[data-tiin]').value.trim(); if (!v) return toast('El título no puede quedar vacío');
+    el.disabled = true; await applyField([{ id, str: v }], 'title');
+  }
+  else if (act === 'titApplyAll') { if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez'; return; } el.disabled = true; await applyField([...document.querySelectorAll('[data-tiid]')].map(b => ({ id: b.dataset.tiid, str: b.querySelector('[data-tiin]').value.trim() })).filter(r => r.str), 'title'); }
   else if (act === 'handoffGo') handoffGo();
   else if (act === 'handoffNo') { const h = handoffOffer(); if (h) localStorage.setItem('music-handoff-no', String(h.o.at)); $('#handoffBar')?.remove(); }
   else if (act === 'backups') openBackups();
@@ -2430,10 +2441,11 @@ document.addEventListener('click', async e => {
   else if (act === 'editTrack') openEdit([el.dataset.id]);
   else if (act === 'artApply' || act === 'artIgnore') {
     const id = el.closest('[data-arid]').dataset.arid; const r = artistSuggestion(L.tracks.get(id)); if (!r) return;
+    if (r.none && act === 'artApply') { const v = el.closest('.ar-item').querySelector('[data-arin]').value.trim(); if (!v) { toast('Escribe el artista'); return; } r.str = v; }
     if (act === 'artIgnore') { S.artIgnore = { ...S.artIgnore, [id]: r.str }; save('artIgnore'); route.keepScroll = true; route(); return; }
     el.disabled = true; await applyArtists([r]);
   }
-  else if (act === 'artApplyAll') { if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez'; return; } el.disabled = true; await applyArtists(artistReview()); }
+  else if (act === 'artApplyAll') { if (!el.classList.contains('armed')) { el.classList.add('armed'); el.textContent = '¿Seguro? Pulsa otra vez'; return; } el.disabled = true; await applyArtists(artistReview().filter(r => !r.none)); }
   else if (act === 'trackCovers') fetchTrackCovers(null, true);
   else if (act === 'plCovers') { const p = L.playlists.get(el.dataset.pl); if (p) fetchTrackCovers(p.tracks, true); }
   else if (act === 'updCheck') checkUpdate({ manual: true });
@@ -3686,9 +3698,11 @@ function artistSuggestion(t) {
     for (const n of ck.dz) if (!cur.some(c => sameArtist(c, n)) && !add.some(c => sameArtist(c, n))) { add.push(n); from.add('Deezer'); }
     extra = cur.filter(c => !ck.dz.some(n => sameArtist(c, n)) && !titleArtists(t.title).some(n => sameArtist(c, n)));
   }
+  // «Artista - Título» en el propio título, típico de canciones bajadas de YouTube
+  if (!cur.length && !add.length) { const m = t.title.match(/^\s*([^-–]{2,60}?)\s+[-–]\s+.+$/); if (m) { add.push(...splitArtists(m[1].trim())); from.add('título'); } }
   if (!add.length && cur.length === t.artists.length) return null;
   const sug = [...cur, ...add];
-  if (!sug.length) return null;
+  if (!sug.length) return S.artIgnore[t.id] === '' ? null : { id: t.id, now: t.artists, sug: [], str: '', add: [], extra: [], from: [], none: true };
   const str = joinArtists(sug);
   if (S.artIgnore[t.id] === str) return null;
   return { id: t.id, now: t.artists, sug, str, add, extra, from: [...from] };
@@ -3751,32 +3765,35 @@ V.revisar = () => {
         ${artHTML(t.cover, t.album || t.title, '', 'note')}
         <div class="ar-txt"><a class="ar-go" href="${trackHref(r.id)}" title="Ir a la canción"><b>${esc(t.title)}</b></a>
           <div class="muted">Ahora: ${esc(t.artists.join(', '))}</div>
-          <div>Sugerido: ${r.sug.map(n => r.add.includes(n) ? `<span class="ar-new">${esc(n)}</span>` : esc(n)).join(', ')} <small class="muted">· ${esc(r.from.join(' y ') || 'quitar «Varios»')}</small></div>
+          ${r.none ? `<div class="ar-new">Sin artista${Object.keys(S.artCheck).length ? '' : ' (prueba «Comprobar con Deezer»)'}</div><input class="name ar-in" data-arin placeholder="Escribe el artista" style="margin:6px 0 0;max-width:340px">`
+            : `<div>Sugerido: ${r.sug.map(n => r.add.includes(n) ? `<span class="ar-new">${esc(n)}</span>` : esc(n)).join(', ')} <small class="muted">· ${esc(r.from.join(' y ') || 'quitar «Varios»')}</small></div>`}
           ${r.extra.length ? `<div class="muted" style="font-size:12.5px">En Deezer no figura: ${esc(r.extra.join(', '))} (revísalo a mano)</div>` : ''}
         </div>
         <div class="ar-btns"><button class="btn" data-act="artApply">Aplicar</button><button class="btn ghost" data-act="artIgnore">Ignorar</button></div></div>`; }).join('')}</div>`
       : `<div class="empty">${Object.keys(S.artCheck).length ? 'No he encontrado canciones con artistas que falten.' : 'Por el título no falta ninguno. Pulsa «Comprobar con Deezer» para revisar a fondo.'}</div>`}`;
 };
-async function applyArtists(items) {
+function applyArtists(items) { return applyField(items, 'artist'); }
+async function applyField(items, field) {
   const toFile = $('#artToFile')?.checked && store.id === 'folder';
   const fileIds = toFile ? items.filter(r => /\.mp3$/i.test(L.tracks.get(r.id)?.src || '')).map(r => r.id) : [];
   let failed = [];
   if (fileIds.length) {
     const by = Object.fromEntries(items.map(r => [r.id, r.str]));
-    try { const res = await writeTagsToFiles(fileIds, id => ({ artist: by[id] })); failed = res.failed;
-      for (const id of fileIds) if (!failed.includes(id) && S.edits[id]?.artist !== undefined) { const ed = { ...S.edits[id] }; delete ed.artist; if (Object.keys(ed).length) S.edits[id] = ed; else delete S.edits[id]; }
+    try { const res = await writeTagsToFiles(fileIds, id => ({ [field]: by[id] })); failed = res.failed;
+      for (const id of fileIds) if (!failed.includes(id) && S.edits[id]?.[field] !== undefined) { const ed = { ...S.edits[id] }; delete ed[field]; if (Object.keys(ed).length) S.edits[id] = ed; else delete S.edits[id]; }
       await rereadTracks(fileIds.filter(id => !failed.includes(id)), { quiet: true, keepEdits: true }); }
     catch (e) { toast('No se pudo escribir: ' + e.message); failed = fileIds; }
   }
   const inApp = items.filter(r => !fileIds.includes(r.id) || failed.includes(r.id));
   for (const r of inApp) {
     const t = L.tracks.get(r.id); const ed = { ...(S.edits[r.id] || {}) };
-    ed.artist = r.str; if ((t.orig && 'artist' in t.orig ? t.orig.artist : null) === r.str) delete ed.artist;
+    ed[field] = r.str; if ((t.orig && field in t.orig ? t.orig[field] : null) === r.str) delete ed[field];
     if (Object.keys(ed).length) S.edits[r.id] = ed; else delete S.edits[r.id];
   }
   S.edits = { ...S.edits }; save('edits');
   await loadLibrary(); route.keepScroll = true; route(); renderPlayer();
-  toast(items.length === 1 ? 'Artistas cambiados' : `Artistas cambiados en ${items.length} canciones`);
+  const what = field === 'title' ? 'Títulos' : 'Artistas';
+  toast(items.length === 1 ? what + ' cambiados' : `${what} cambiados en ${items.length} canciones`);
 }
 
 /* Listas largas de 10 en 10 con flechas (perfil de artista) */
@@ -4081,6 +4098,55 @@ async function runLoud() {
     }
   } finally { loudBusy = false; }
 }
+
+/* =========================================================
+   REVISAR TÍTULOS: dejar solo el título de la canción
+   Quita «(Video Oficial)», «[Official Audio]», «| Álbum», «Artista - …», el nombre del álbum, etc.
+   Se respetan «feat.», remixes, versiones y «En vivo».
+   ========================================================= */
+const JUNK = /\b(v[ií]deo\s*(clip|oficial|official|musical)?|videoclip|official|oficial|lyrics?|letra|audio|visuali[sz]er|hd|hq|4k|1080p|720p|clip|mv|m\/v|explicit|expl[ií]cito|free\s*download|out\s*now|premiere|estreno)\b/i;
+function cleanTitleSuggestion(t) {
+  let x = t.title, why = [];
+  const a = t.album && norm(t.album), arts = t.artists.filter(n => !VARIOUS.has(norm(n)));
+  // ( … ) y [ … ] con basura o con el nombre del álbum
+  x = x.replace(/\s*[\(\[\{【]([^\)\]\}】]*)[\)\]\}】]/g, (m, inner) => {
+    if (/\b(feat\.?|ft\.?|featuring|con|with|remix|rmx|mix|edit|versi[oó]n|version|en vivo|live|ac[uú]stic|acoustic|remaster|instrumental|cover|prod\.?)\b/i.test(inner) && !JUNK.test(inner.replace(/\b(prod\.?\s*by|prod\.?)\b/ig, ''))) return m;
+    if (JUNK.test(inner)) { why.push('«' + inner.trim() + '»'); return ''; }
+    if (a && norm(inner) === a) { why.push('nombre del álbum'); return ''; }
+    return m;
+  });
+  // « | algo» al final (canal, álbum, sello…)
+  if (/\s[|｜]\s/.test(x)) { why.push('lo que va tras «|»'); x = x.split(/\s[|｜]\s/)[0]; }
+  // «Artista - Título» o «Título - Álbum» / «Título - Video Oficial»
+  const parts = x.split(/\s+[-–—]\s+/);
+  if (parts.length >= 2) {
+    const first = parts[0], rest = parts.slice(1);
+    if (arts.some(n => sameArtist(n, first)) || splitArtists(first).every(n => arts.some(m => sameArtist(m, n)))) { why.push('el artista delante'); x = rest.join(' - '); }
+    else {
+      const keep = [first];
+      for (const seg of rest) { if (a && norm(seg) === a) why.push('nombre del álbum'); else if (JUNK.test(seg) && !/\b(remix|mix|edit|live|en vivo|versi[oó]n)\b/i.test(seg)) why.push('«' + seg.trim() + '»'); else keep.push(seg); }
+      x = keep.join(' - ');
+    }
+  }
+  x = x.replace(/\s{2,}/g, ' ').replace(/^[\s\-–|]+|[\s\-–|]+$/g, '').trim();
+  if (!x || x === t.title || S.titIgnore[t.id] === x) return null;
+  return { id: t.id, str: x, why: [...new Set(why)] };
+}
+function titleReview() { const out = []; for (const t of L.tracks.values()) { const r = cleanTitleSuggestion(t); if (r) out.push(r); } return out.sort((a, b) => L.tracks.get(a.id).artists[0].localeCompare(L.tracks.get(b.id).artists[0], 'es')); }
+V.titulos = () => {
+  const list = titleReview(), fileOk = store.id === 'folder';
+  return `<h1 class="big">Revisar títulos</h1>
+    <div class="panel"><p class="muted" style="margin-top:0">Canciones cuyo título lleva cosas que sobran: «(Video Oficial)», «[Official Audio]», «| nombre del álbum», el artista delante… Se respetan <i>feat.</i>, remixes, versiones y directos. Nada se cambia hasta que pulses «Aplicar».</p>
+      ${fileOk ? `<label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="artToFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también en el archivo (solo MP3; el resto se guarda en la app)</label>` : `<p class="muted" style="font-size:13px;margin:0">Los cambios se guardan en la app y se sincronizan con el PC. Para escribirlos en los archivos, aplícalos desde el PC.</p>`}</div>
+    ${list.length ? `<div style="display:flex;align-items:center;gap:10px;margin:18px 0 6px"><h2 style="margin:0">${plural(list.length, 'título', 'títulos')} por limpiar</h2><span style="flex:1"></span><button class="btn ghost" data-act="titApplyAll">Aplicar todos</button></div>
+      <div class="artrev">${list.map(r => { const t = L.tracks.get(r.id); return `<div class="ar-item" data-tiid="${esc(r.id)}">
+        ${artHTML(t.cover, t.album || t.title, '', 'note')}
+        <div class="ar-txt"><a class="ar-go" href="${trackHref(r.id)}" title="Ir a la canción"><div class="muted" style="text-decoration:line-through;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.title)}</div></a>
+          <input class="name ar-in" data-tiin value="${esc(r.str)}" style="margin:4px 0 2px;max-width:420px;font-weight:650">
+          <div class="muted" style="font-size:12.5px">${esc(t.artists.join(', '))}${r.why.length ? ' · quita ' + esc(r.why.join(', ')) : ''}</div></div>
+        <div class="ar-btns"><button class="btn" data-act="titApply">Aplicar</button><button class="btn ghost" data-act="titIgnore">Ignorar</button></div></div>`; }).join('')}</div>`
+      : `<div class="empty">Todos los títulos están limpios.</div>`}`;
+};
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
