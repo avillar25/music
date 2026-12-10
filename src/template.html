@@ -4469,11 +4469,15 @@ function cleanTitleSuggestion(t) {
   // Álbum o artista pegado al principio o al final sin separador («Un Verano Sin Ti Tití Me Preguntó»)
   for (const v of [t.album, ...arts].filter(Boolean)) {
     const re = new RegExp('^' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+|\\s+' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
+    if (!re.test(x)) continue;
     const y = x.replace(re, '').trim();
-    if (y && y !== x && y.length >= 2) { why.add(v === t.album ? 'el nombre del álbum' : 'el nombre del artista'); x = y; }
+    if (y && y.length >= 2) { why.add(v === t.album ? 'el nombre del álbum' : 'el nombre del artista'); x = y; }
   }
   x = x.replace(/\(\s*\)|\[\s*\]/g, '').replace(/\s{2,}/g, ' ').replace(/^[\s\-–|:]+|[\s\-–|:]+$/g, '').trim();
-  if (!x || (x === t.title && !addArt.length) || S.titIgnore[t.id] === x) return null;
+  // Los espacios de más (invisibles en pantalla) no cuentan como cambio
+  const vis = v => String(v).replace(/[\u200b-\u200d\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+  const sameVisible = vis(x) === vis(t.title);
+  if (!x || (sameVisible && !addArt.length) || S.titIgnore[t.id] === x) return null;
   return { id: t.id, str: x, why: [...why], addArt, artists: addArt.length ? joinArtists([...arts, ...addArt]) : null };
 }
 function titleReview() { const out = []; for (const t of L.tracks.values()) { const r = cleanTitleSuggestion(t); if (r) out.push(r); } return out.sort((a, b) => L.tracks.get(a.id).artists[0].localeCompare(L.tracks.get(b.id).artists[0], 'es')); }

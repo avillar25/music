@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.23.4
+- Revisar títulos: ya no propone «cambios» que dejan el título igual (pasaba con títulos con espacios o caracteres invisibles al principio o al final) ni atribuye mal el motivo.
+
 ## v2.23.3
 - Álbumes recién agregados: la fecha de un álbum es la de su canción más antigua, así que editar alguna de sus canciones ya no lo sube a la lista.
 - Botón «Quitar…» en Álbumes recién agregados: aparece una ✕ en cada álbum para sacarlo de la lista (se aplica también en el otro dispositivo).
