@@ -903,7 +903,7 @@ const STORES = {
       const out = [];
       const walk = async (dir, base) => {
         for await (const [n, h] of dir.entries()) {
-          if (n.startsWith('.')) continue;
+          if (n.startsWith('.') || SKIP_DIRS.includes(n)) continue;
           const rel = base ? base + '/' + n : n;
           if (h.kind === 'directory') await walk(h, rel);
           else if (isMusicFile(n)) { const f = await h.getFile(); out.push({ rel, size: f.size, mtime: f.lastModified, getFile: () => h.getFile() }); }
@@ -1124,7 +1124,7 @@ function busyHide() { $('#busy').classList.remove('show'); }
    prune: quita de la biblioteca lo que ya no está en la carpeta (modos carpeta). */
 async function scanEntries(items, { copy = false, prune = false, quiet = false, force = false } = {}) {
   if (importing) return toast('Ya estoy leyendo la música, espera un momento');
-  items = items.filter(x => x.rel && !baseName(x.rel).startsWith('.'));
+  items = items.filter(x => x.rel && !baseName(x.rel).startsWith('.') && !x.rel.split('/').some(seg => SKIP_DIRS.includes(seg)));
   const audio = items.filter(x => AUDIO_RE.test(x.rel));
   const imgs = items.filter(x => IMG_RE.test(x.rel));
   const pls = items.filter(x => PL_RE.test(x.rel));
@@ -2204,6 +2204,7 @@ V.biblioteca = () => {
     <a class="panel" href="#/titulos">${ic('pen')}<div><b>Revisar títulos</b><div class="muted">Quitar «video oficial», álbum y demás</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/novedades">${ic('album')}<div><b>Novedades</b><div class="muted">Lanzamientos y álbumes que te faltan</div></div><span class="muted">›</span></a>
     <a class="panel" href="#/sincaratula">${ic('album')}<div><b>Sin carátula</b><div class="muted">${(() => { const n = [...L.albums.values()].filter(a => !a.cover).length + tracksWithoutCover().length; return n ? plural(n, 'elemento', 'elementos') + ' por completar' : 'Todo tiene carátula'; })()}</div></div><span class="muted">›</span></a></div>
+    <div id="bkBox"></div>
     <details class="panel fold" id="srcFold" ${!L.tracks.size || srcFoldOpen ? 'open' : ''}><summary onclick="srcFoldOpen=!this.parentNode.open"><h3>Tu carpeta de música</h3><span class="muted fold-sub">${esc(srcSummary())}</span></summary>${sourcePanel()}<p class="muted" style="font-size:13px;margin:12px 0 0">Carpeta <b>Albumes</b> → Álbumes, carpeta <b>Playlists</b> → Playlists. Carátulas, artistas y números de pista salen de las etiquetas de cada archivo (o de los nombres de carpeta si faltan).</p></details>
     <div class="panel"><h3>Tu biblioteca</h3><div class="stats">
       <div class="stat"><b>${L.tracks.size}</b><span>canciones</span></div>
@@ -2355,6 +2356,7 @@ function route() {
   if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
   renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare();
+  if (name === 'biblioteca') backupsPanel();
   if (name === 'album' || name === 'playlist') { const ids = (name === 'album' ? L.albums.get(dec(rest.join('/'))) : L.playlists.get(dec(rest.join('/'))))?.tracks || []; if (ids.some(id => !(L.tracks.get(id)?.duration > 0))) fillDurations(ids); } if (q.get('t')) setTimeout(() => flashTrack(q.get('t')), 60); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
   closeNP(true);
@@ -2377,6 +2379,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', async e => {
   // Móvil: tocar cualquier parte de la barra del reproductor (salvo sus botones) lo abre en grande
   if (e.target.closest('#player') && !e.target.closest('button,input,[data-like]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
+  const bk = e.target.closest('[data-bkrestore],[data-bkall]'); if (bk) { e.preventDefault(); if (!bk.classList.contains('armed')) { bk.classList.add('armed'); bk.textContent = '¿Seguro? Pulsa otra vez'; return; } bk.disabled = true; return restoreBackups(bk.dataset.bkrestore ? [bk.dataset.bkrestore] : await listBackups()); }
   const qr = e.target.closest('[data-qrm]'); if (qr) { e.preventDefault(); e.stopPropagation(); const i = +qr.dataset.qrm; if (i > P.pos) { P.list.splice(i, 1); saveSession(); renderQueue(); } return; }
   const qa = e.target.closest('[data-qnext],[data-qadd]'); if (qa) { e.preventDefault(); const c = qa.dataset.qnext || qa.dataset.qadd; const ids = ctxIds(c); (qa.dataset.qnext ? playNextMany : addQueueMany)(ids, ctxLabel(c)); return; }
   const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
@@ -2986,7 +2989,245 @@ function id3Rewrite(buf, vals) {
   const head = new Uint8Array(10); head.set([0x49, 0x44, 0x33, ver, 0, 0, bodyLen >> 21 & 127, bodyLen >> 14 & 127, bodyLen >> 7 & 127, bodyLen & 127]);
   return new Blob([head, ...parts, new Uint8Array(2048), buf.subarray(audioStart)], { type: 'audio/mpeg' });
 }
-const canWriteFile = ids => store.id === 'folder' && ids.every(id => /\.mp3$/i.test(L.tracks.get(id)?.src || ''));
+
+/* =========================================================
+   ESCRIBIR ETIQUETAS EN OPUS / OGG / FLAC / M4A (además de MP3)
+   Seguridad: 1) se guarda el original en Music-originales (la biblioteca no lee esa carpeta),
+   2) se genera el archivo nuevo en memoria, 3) se comprueba que el audio es idéntico byte a byte
+   y que se puede decodificar con la misma duración, 4) solo entonces se sustituye.
+   ========================================================= */
+const SKIP_DIRS = ['Music-originales', 'Music-copias'];
+const BACKUP_DIR = 'Music-originales';
+const TAGW = (() => {
+/* Escritores de etiquetas para FLAC, Ogg (Opus/Vorbis) y M4A.
+   Solo cambian las etiquetas: los bytes de audio se copian tal cual.
+   vals: { title, artist, album, albumArtist, track, disc, year, genre } (solo las claves que cambian) */
+const TE = new TextEncoder(), TD = new TextDecoder();
+const le32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const be32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+const putLE32 = (a, v) => a.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255);
+const be32b = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+const s4 = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+function concat(parts) { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; }
+
+/* ---- Comentarios Vorbis (FLAC y Ogg) ---- */
+const VC_KEYS = { title: ['TITLE'], artist: ['ARTIST'], album: ['ALBUM'], albumArtist: ['ALBUMARTIST', 'ALBUM ARTIST'], track: ['TRACKNUMBER'], disc: ['DISCNUMBER'], year: ['DATE', 'YEAR'], genre: ['GENRE'] };
+function vcParse(b, o) {
+  const vl = le32(b, o); const vendor = b.subarray(o + 4, o + 4 + vl); o += 4 + vl;
+  const n = le32(b, o); o += 4; const items = [];
+  for (let i = 0; i < n; i++) { const l = le32(b, o); items.push(b.subarray(o + 4, o + 4 + l)); o += 4 + l; }
+  return { vendor, items, end: o };
+}
+function vcBuild(vendor, items, vals) {
+  const drop = new Set(); const add = [];
+  for (const [k, v] of Object.entries(vals)) {
+    const keys = VC_KEYS[k]; if (!keys) continue; keys.forEach(x => drop.add(x));
+    if (v != null && String(v).trim() !== '') {
+      if (k === 'artist') for (const a of String(v).split(/\s*;\s*/)) add.push(keys[0] + '=' + a); // varios artistas → varias líneas ARTIST
+      else add.push(keys[0] + '=' + v);
+    }
+  }
+  const kept = items.filter(it => { const s = TD.decode(it.subarray(0, Math.min(it.length, 40))); const k = s.split('=')[0].toUpperCase(); return !drop.has(k); });
+  const out = []; putLE32(out, vendor.length); const head = new Uint8Array(out);
+  const list = [...add.map(s => TE.encode(s)), ...kept];
+  const cnt = []; putLE32(cnt, list.length);
+  const parts = [head, vendor, new Uint8Array(cnt)];
+  for (const it of list) { const l = []; putLE32(l, it.length); parts.push(new Uint8Array(l), it); }
+  return concat(parts);
+}
+
+/* ---- FLAC ---- */
+function flacRewrite(b, vals) {
+  if (s4(b, 0) !== 'fLaC') throw new Error('No es FLAC');
+  let o = 4; const blocks = []; let last = false;
+  while (!last) {
+    const h = b[o]; last = !!(h & 0x80); const type = h & 0x7f; const len = (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+    blocks.push({ type, data: b.subarray(o + 4, o + 4 + len) }); o += 4 + len;
+    if (o > b.length) throw new Error('FLAC dañado');
+  }
+  const audio = b.subarray(o);
+  let vc = blocks.find(x => x.type === 4);
+  const parsed = vc ? vcParse(vc.data, 0) : { vendor: TE.encode('Music'), items: [] };
+  const newVc = vcBuild(parsed.vendor, parsed.items, vals);
+  const outBlocks = blocks.filter(x => x.type !== 1 && x.type !== 4); // sin padding ni comentarios viejos
+  outBlocks.splice(1, 0, { type: 4, data: newVc });                   // tras STREAMINFO
+  outBlocks.push({ type: 1, data: new Uint8Array(1024) });            // relleno para futuras ediciones
+  const parts = [TE.encode('fLaC')];
+  outBlocks.forEach((bl, i) => { const L = bl.data.length; if (L > 0xffffff) throw new Error('Bloque demasiado grande'); parts.push(new Uint8Array([(i === outBlocks.length - 1 ? 0x80 : 0) | bl.type, (L >> 16) & 255, (L >> 8) & 255, L & 255]), bl.data); });
+  parts.push(audio);
+  return concat(parts);
+}
+
+/* ---- Ogg (Opus / Vorbis) ---- */
+const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let r = i << 24; for (let j = 0; j < 8; j++) r = r & 0x80000000 ? ((r << 1) ^ 0x04c11db7) >>> 0 : (r << 1) >>> 0; t[i] = r >>> 0; } return t; })();
+function oggCrc(p) { let c = 0; for (let i = 0; i < p.length; i++) c = ((c << 8) ^ CRC[((c >>> 24) ^ p[i]) & 255]) >>> 0; return c >>> 0; }
+function oggPages(b) {
+  const pages = []; let o = 0;
+  while (o + 27 <= b.length) {
+    if (s4(b, o) !== 'OggS') throw new Error('Ogg dañado en ' + o);
+    const ns = b[o + 26], lac = b.subarray(o + 27, o + 27 + ns); let body = 0; for (const x of lac) body += x;
+    const len = 27 + ns + body; pages.push({ o, len, flags: b[o + 5], serial: le32(b, o + 14), lac, bodyOff: o + 27 + ns }); o += len;
+  }
+  if (o !== b.length) throw new Error('Ogg incompleto');
+  return pages;
+}
+function makePage(flags, granule /* Uint8Array(8) */, serial, seq, segs, body) {
+  const h = new Uint8Array(27 + segs.length); h.set(TE.encode('OggS')); h[4] = 0; h[5] = flags; h.set(granule, 6);
+  const dv = new DataView(h.buffer); dv.setUint32(14, serial, true); dv.setUint32(18, seq, true); dv.setUint32(22, 0, true); h[26] = segs.length; h.set(segs, 27);
+  const page = concat([h, body]); new DataView(page.buffer).setUint32(22, oggCrc(page), true); return page;
+}
+function oggRewrite(b, vals) {
+  const pages = oggPages(b); const serial = pages[0].serial;
+  // reconstruir paquetes de cabecera del primer flujo
+  const first = b.subarray(pages[0].bodyOff, pages[0].bodyOff + 8); const head = TD.decode(first);
+  const isOpus = head.startsWith('OpusHead'), isVorbis = b[pages[0].bodyOff] === 1 && TD.decode(b.subarray(pages[0].bodyOff + 1, pages[0].bodyOff + 7)) === 'vorbis';
+  if (!isOpus && !isVorbis) throw new Error('Ogg no soportado');
+  const need = isOpus ? 2 : 3; const packets = []; let cur = []; let pi = 0, lastHeaderPage = -1;
+  for (; pi < pages.length && packets.length < need; pi++) {
+    const pg = pages[pi]; if (pg.serial !== serial) throw new Error('Ogg con varios flujos');
+    let off = pg.bodyOff;
+    for (const l of pg.lac) { cur.push(b.subarray(off, off + l)); off += l; if (l < 255) { packets.push(concat(cur)); cur = []; if (packets.length === need) { lastHeaderPage = pi; break; } } }
+  }
+  if (packets.length < need) throw new Error('Cabeceras Ogg incompletas');
+  // ¿queda algo de audio en la misma página que el último paquete de cabecera? (no debería según la especificación)
+  { // el audio debe empezar en una página nueva; si no, mejor no tocar el archivo
+    let cnt = packets.length - 1, seen = 0; const lp = pages[lastHeaderPage];
+    // paquetes que terminan en esta página
+    let ends = 0; for (const l of lp.lac) if (l < 255) ends++;
+    let segAfter = 0, done = 0; for (const l of lp.lac) { if (done >= ends) segAfter++; if (l < 255) done++; }
+    if (segAfter) throw new Error('Ogg con audio en la página de cabecera');
+  }
+  // reconstrucción del paquete de comentarios
+  let tags;
+  if (isOpus) {
+    const p = packets[1]; if (TD.decode(p.subarray(0, 8)) !== 'OpusTags') throw new Error('Falta OpusTags');
+    const pr = vcParse(p, 8); const rest = p.subarray(pr.end); // datos extra tras los comentarios (se conservan)
+    tags = concat([TE.encode('OpusTags'), vcBuild(pr.vendor, pr.items, vals), rest]);
+  } else {
+    const p = packets[1]; if (p[0] !== 3) throw new Error('Falta comentario Vorbis');
+    const pr = vcParse(p, 7); tags = concat([p.subarray(0, 7), vcBuild(pr.vendor, pr.items, vals), new Uint8Array([1])]);
+  }
+  // páginas nuevas para los paquetes de cabecera tras el primero (comentarios [+ setup en Vorbis])
+  const zero = new Uint8Array(8); const out = [b.subarray(pages[0].o, pages[0].o + pages[0].len)];
+  // la página 0 debe contener solo el primer paquete
+  if (pages[0].lac.length !== 1 || pages[0].lac[0] >= 255) throw new Error('Primera página Ogg inesperada');
+  let seq = 1;
+  const hdrPackets = isOpus ? [tags] : [tags, packets[2]];
+  // Opus: comentarios empiezan en página nueva. Vorbis: comentarios + setup juntos en páginas
+  let segs = [], body = [], cont = false;
+  const flush = (next) => { out.push(makePage(cont ? 1 : 0, zero, serial, seq++, new Uint8Array(segs), concat(body))); segs = []; body = []; cont = next; };
+  for (const pk of hdrPackets) {
+    let off = 0; const n = pk.length;
+    while (true) {
+      const chunk = Math.min(255, n - off); segs.push(chunk); body.push(pk.subarray(off, off + chunk)); off += chunk;
+      const ended = chunk < 255;
+      if (segs.length === 255) flush(!ended);
+      if (ended) break;
+      if (off === n) { segs.push(0); if (segs.length === 255) flush(false); break; }
+    }
+  }
+  if (segs.length) flush(false);
+  // resto de páginas: mismo contenido, número de secuencia nuevo y CRC recalculado
+  for (let i = lastHeaderPage + 1; i < pages.length; i++) {
+    const pg = pages[i]; const page = b.slice(pg.o, pg.o + pg.len);
+    const dv = new DataView(page.buffer); dv.setUint32(18, seq++, true); dv.setUint32(22, 0, true); dv.setUint32(22, oggCrc(page), true); out.push(page);
+  }
+  return concat(out);
+}
+
+/* ---- M4A / MP4 ---- */
+const ILST_KEYS = { title: '\xa9nam', artist: '\xa9ART', album: '\xa9alb', albumArtist: 'aART', year: '\xa9day', genre: '\xa9gen', track: 'trkn', disc: 'disk' };
+function atom(type, payload) { const t = new Uint8Array(4); for (let i = 0; i < 4; i++) t[i] = type.charCodeAt(i) & 255; return concat([new Uint8Array(be32b(8 + payload.length)), t, payload]); }
+function readAtoms(b, start, end) { const out = []; let o = start; while (o + 8 <= end) { let len = be32(b, o); const type = s4(b, o + 4); let hdr = 8; if (len === 1) { len = be32(b, o + 8) * 4294967296 + be32(b, o + 12); hdr = 16; } else if (len === 0) len = end - o; if (len < hdr || o + len > end) throw new Error('MP4 dañado (' + type + ')'); out.push({ type, o, len, hdr }); o += len; } return out; }
+function dataAtomText(v) { return atom('data', concat([new Uint8Array([0, 0, 0, 1, 0, 0, 0, 0]), TE.encode(String(v))])); }
+function dataAtomPair(v) { const [a, n] = String(v).split('/').map(x => parseInt(x) || 0); const p = new Uint8Array(8); p[2] = (a >> 8) & 255; p[3] = a & 255; p[4] = (n >> 8) & 255; p[5] = n & 255; return atom('data', concat([new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]), p])); }
+function m4aRewrite(b, vals) {
+  const top = readAtoms(b, 0, b.length); const moovA = top.find(a => a.type === 'moov'); const mdatA = top.find(a => a.type === 'mdat');
+  if (!moovA || !mdatA) throw new Error('MP4 sin moov/mdat');
+  const moov = b.subarray(moovA.o, moovA.o + moovA.len);
+  // reconstruye moov cambiando solo ilst
+  const ilstEdit = (ilst) => {
+    const items = ilst ? readAtoms(ilst, 8, ilst.length).map(a => ({ type: a.type, bytes: ilst.subarray(a.o, a.o + a.len) })) : [];
+    const changed = new Set(Object.keys(vals).map(k => ILST_KEYS[k]).filter(Boolean));
+    const kept = items.filter(it => !changed.has(it.type));
+    const add = [];
+    for (const [k, v] of Object.entries(vals)) { const key = ILST_KEYS[k]; if (!key || v == null || String(v).trim() === '') continue; add.push(atom(key, (k === 'track' || k === 'disc') ? dataAtomPair(v) : dataAtomText(k === 'artist' ? String(v).replace(/\s*;\s*/g, ', ') : v))); }
+    return atom('ilst', concat([...add, ...kept.map(k => k.bytes)]));
+  };
+  const rebuild = (bytes, path) => {
+    // bytes = átomo completo; path = ruta de contenedores aún por bajar
+    const type = s4(bytes, 4); const hdr = 8;
+    const isMeta = type === 'meta'; const childStart = hdr + (isMeta ? 4 : 0);
+    const kids = readAtoms(bytes, childStart, bytes.length);
+    const want = path[0]; let found = false; const parts = [];
+    for (const k of kids) {
+      const kb = bytes.subarray(k.o, k.o + k.len);
+      if (k.type === want) { found = true; parts.push(path.length === 1 ? ilstEdit(kb) : rebuild(kb, path.slice(1))); }
+      else parts.push(kb);
+    }
+    if (!found) {
+      if (want === 'ilst') parts.push(ilstEdit(null));
+      else if (want === 'meta') { const hdlr = atom('hdlr', concat([new Uint8Array(8), TE.encode('mdirappl'), new Uint8Array(9)])); parts.push(atom('meta', concat([new Uint8Array(4), hdlr, ilstEdit(null)]))); }
+      else if (want === 'udta') parts.push(rebuild(atom('udta', new Uint8Array(0)), path.slice(1)));
+    }
+    return atom(type, concat([bytes.subarray(hdr, childStart), ...parts]));
+  };
+  let newMoov = rebuild(moov, ['udta', 'meta', 'ilst']);
+  const delta = newMoov.length - moov.length;
+  // si moov va antes que el audio, hay que mover los punteros de los fragmentos (stco/co64)
+  if (moovA.o < mdatA.o && delta !== 0) {
+    const fix = (buf, start, end) => {
+      for (const a of readAtoms(buf, start, end)) {
+        if (['trak', 'mdia', 'minf', 'stbl'].includes(a.type)) fix(buf, a.o + a.hdr, a.o + a.len);
+        else if (a.type === 'stco') { const dv = new DataView(buf.buffer, buf.byteOffset); const n = be32(buf, a.o + 12); for (let i = 0; i < n; i++) { const p = a.o + 16 + i * 4; dv.setUint32(p, be32(buf, p) + delta); } }
+        else if (a.type === 'co64') { const dv = new DataView(buf.buffer, buf.byteOffset); const n = be32(buf, a.o + 12); for (let i = 0; i < n; i++) { const p = a.o + 16 + i * 8; const v = Number(dv.getBigUint64(p)) + delta; dv.setBigUint64(p, BigInt(v)); } }
+      }
+    };
+    newMoov = new Uint8Array(newMoov); fix(newMoov, 8, newMoov.length);
+  }
+  return concat([b.subarray(0, moovA.o), newMoov, b.subarray(moovA.o + moovA.len)]);
+}
+
+function tagRewrite(buf, name, vals) {
+  const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase();
+  if (ext === 'flac' || s4(buf, 0) === 'fLaC') return flacRewrite(buf, vals);
+  if (ext === 'opus' || ext === 'ogg' || ext === 'oga' || s4(buf, 0) === 'OggS') return oggRewrite(buf, vals);
+  if (['m4a', 'mp4', 'aac', 'alac'].includes(ext) || s4(buf, 4) === 'ftyp') return m4aRewrite(buf, vals);
+  throw new Error('Formato no soportado');
+}
+
+
+  /* Huella del audio (todo lo que no son etiquetas) para comprobar que no ha cambiado ni un byte */
+  const fnv = (b, h = 2166136261) => { for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619) >>> 0; } return h; };
+  function audioPrint(b, name) {
+    const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase();
+    if (ext === 'mp3') { let o = 0; if (s4(b, 0).startsWith('ID3')) o = 10 + ((b[6] & 127) << 21 | (b[7] & 127) << 14 | (b[8] & 127) << 7 | (b[9] & 127)) + (b[5] & 16 ? 10 : 0); let e = b.length; if (e >= 128 && TD.decode(b.subarray(e - 128, e - 125)) === 'TAG') e -= 128; return b.length - o - (b.length - e) + ':' + fnv(b.subarray(o, e)); }
+    if (s4(b, 0) === 'fLaC') { let o = 4, last = false; while (!last) { last = !!(b[o] & 0x80); o += 4 + ((b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]); } return (b.length - o) + ':' + fnv(b.subarray(o)); }
+    if (s4(b, 0) === 'OggS') {
+      const pages = oggPages(b); let h = 2166136261, n = 0, started = false;
+      const isOpus = TD.decode(b.subarray(pages[0].bodyOff, pages[0].bodyOff + 8)) === 'OpusHead'; let hdr = 0, need = isOpus ? 2 : 3;
+      for (const pg of pages) { if (!started) { for (const l of pg.lac) if (l < 255) hdr++; if (hdr >= need) { started = true; continue; } continue; } h = fnv(b.subarray(pg.bodyOff, pg.o + pg.len), h); h = fnv(b.subarray(pg.o + 6, pg.o + 14), h); n++; }
+      return n + ':' + h;
+    }
+    const top = readAtoms(b, 0, b.length); const md = top.find(a => a.type === 'mdat');
+    // contenido de mdat + los bytes a los que apunta cada fragmento (stco/co64)
+    let h = fnv(b.subarray(md.o, md.o + md.len)); const moov = top.find(a => a.type === 'moov');
+    const walk = (s, e) => { for (const a of readAtoms(b, s, e)) { if (['trak', 'mdia', 'minf', 'stbl'].includes(a.type)) walk(a.o + a.hdr, a.o + a.len); else if (a.type === 'stco' || a.type === 'co64') { const n = be32(b, a.o + 12), w8 = a.type === 'co64'; for (let i = 0; i < n; i++) { const off = w8 ? be32(b, a.o + 16 + i * 8) * 4294967296 + be32(b, a.o + 20 + i * 8) : be32(b, a.o + 16 + i * 4); h = fnv(b.subarray(off, off + 16), h); } } } };
+    walk(moov.o + moov.hdr, moov.o + moov.len);
+    return md.len + ':' + h;
+  }
+  return { tagRewrite, audioPrint };
+})();
+const WRITABLE_RE = /\.(mp3|flac|opus|ogg|oga|m4a|mp4)$/i;
+async function decodedSeconds(bytes) { try { const ab = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(bytes.slice().buffer); return ab.duration; } catch { return 0; } }
+async function backupOriginal(root, rel, file) {
+  let d = root; for (const x of [BACKUP_DIR, ...rel.split('/').slice(0, -1)]) d = await d.getDirectoryHandle(x, { create: true });
+  const name = rel.split('/').pop();
+  try { await d.getFileHandle(name); return false; } catch {} // ya había copia: se conserva la primera (la original de verdad)
+  const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(file); await w.close(); return true;
+}
+
+const canWriteFile = ids => store.id === 'folder' && ids.every(id => WRITABLE_RE.test(L.tracks.get(id)?.src || ''));
 async function writeTagsToFiles(ids, valsFor) {
   const root = STORES.folder.root;
   if ((await root.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await root.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Sin permiso para escribir en la carpeta');
@@ -2997,13 +3238,49 @@ async function writeTagsToFiles(ids, valsFor) {
       let d = root; const seg = rel.split('/');
       for (const x of seg.slice(0, -1)) d = await d.getDirectoryHandle(x);
       const fh = await d.getFileHandle(seg[seg.length - 1]);
-      const buf = new Uint8Array(await (await fh.getFile()).arrayBuffer());
-      const out = id3Rewrite(buf, valsFor(id));
-      const w = await fh.createWritable(); await w.write(out); await w.close(); // se escribe en una copia y se cambia al cerrar
+      const file = await fh.getFile(); const buf = new Uint8Array(await file.arrayBuffer());
+      const out = /\.mp3$/i.test(rel) ? id3Rewrite(buf, valsFor(id)) : TAGW.tagRewrite(buf, rel, valsFor(id));
+      // comprobaciones antes de tocar nada
+      if (TAGW.audioPrint(buf, rel) !== TAGW.audioPrint(out, rel)) throw new Error('el audio no sería idéntico');
+      if (!/\.mp3$/i.test(rel)) { const d0 = t.duration || await decodedSeconds(buf), d1 = await decodedSeconds(out); if (!(d1 > 0) || (d0 > 0 && Math.abs(d1 - d0) > 1)) throw new Error('el archivo nuevo no se puede reproducir bien'); }
+      await backupOriginal(root, rel, file);
+      const w = await fh.createWritable(); await w.write(out); await w.close(); // se escribe en una copia temporal y se cambia al cerrar
       ok++;
     } catch (e) { failed.push(id); console.warn('No se pudo escribir', rel, e); }
   }
   return { ok, failed };
+}
+
+/* ---------- Originales guardados (Music-originales): deshacer ---------- */
+async function listBackups() {
+  const root = STORES.folder.root; const out = [];
+  let d; try { d = await root.getDirectoryHandle(BACKUP_DIR); } catch { return out; }
+  const walk = async (dir, base) => { for await (const [n, h] of dir.entries()) { const rel = base ? base + '/' + n : n; if (h.kind === 'directory') await walk(h, rel); else if (!n.endsWith('.crswap')) out.push(rel); } };
+  await walk(d, ''); return out.sort();
+}
+async function restoreBackups(rels) {
+  const root = STORES.folder.root;
+  if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Sin permiso para escribir en la carpeta');
+  let ok = 0; const ids = [];
+  for (const rel of rels) {
+    try {
+      let b = await root.getDirectoryHandle(BACKUP_DIR), d = root; const seg = rel.split('/');
+      for (const x of seg.slice(0, -1)) { b = await b.getDirectoryHandle(x); d = await d.getDirectoryHandle(x, { create: true }); }
+      const name = seg[seg.length - 1]; const src = await (await b.getFileHandle(name)).getFile();
+      const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(src); await w.close();
+      await b.removeEntry(name); ok++; if (L.tracks.has(rel)) ids.push(rel); else { const t = [...L.tracks.values()].find(x => x.src === rel); if (t) ids.push(t.id); }
+    } catch (e) { console.warn('Restaurar', rel, e); }
+  }
+  if (ids.length) await rereadTracks(ids, { quiet: true, keepEdits: true });
+  toast(plural(ok, 'archivo restaurado', 'archivos restaurados'));
+  route.keepScroll = true; route();
+}
+async function backupsPanel() {
+  const box = $('#bkBox'); if (!box || store.id !== 'folder') return;
+  const list = await listBackups().catch(() => []);
+  box.innerHTML = list.length ? `<div class="panel"><b>Originales guardados</b><div class="muted" style="font-size:13px;margin:2px 0 10px">${plural(list.length, 'archivo', 'archivos')} en <b>${BACKUP_DIR}</b>: la versión de antes de que Music cambiara sus etiquetas. La biblioteca no lee esa carpeta. Puedes deshacer los cambios o, cuando estés seguro, borrar las copias desde el explorador.</div>
+    <details><summary class="muted" style="cursor:pointer;font-size:13px">Ver archivos</summary><div class="artrev" style="margin-top:8px">${list.slice(0, 300).map(r => `<div class="ar-item" style="grid-template-columns:minmax(0,1fr) auto"><div class="ar-txt"><b style="white-space:normal;word-break:break-all">${esc(r.split('/').pop())}</b><div class="muted" style="word-break:break-all">${esc(r.split('/').slice(0, -1).join(' / '))}</div></div><button class="btn ghost" data-bkrestore="${esc(r)}">Deshacer</button></div>`).join('')}</div></details>
+    <div style="margin-top:10px"><button class="btn ghost" data-bkall>Deshacer todo (${list.length})</button></div></div>` : '';
 }
 
 /* ---------- Editar información de canciones / álbum ---------- */
@@ -3019,8 +3296,8 @@ function openEdit(ids, albumMode) {
   $('#shS').textContent = albumMode ? plural(ids.length, 'canción', 'canciones') + ' · se cambia en todas' : (t.src || t.path);
   $('#shList').innerHTML = `<div class="form">${fields.map(([k, l, c]) => `<label class="${c}">${l}<input data-f="${k}" value="${esc(t[k] ?? '')}" ${k === 'track' || k === 'disc' ? 'inputmode="numeric"' : ''}></label>`).join('')}
     <p class="note">Para varios artistas, sepáralos con coma: «Aitana, Myke Towers».</p>
-    ${writable ? `<label class="w" style="flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:14px"><input type="checkbox" id="toFile" checked style="width:18px;height:18px;accent-color:var(--acc)">Guardar en el archivo (etiquetas del MP3)</label><p class="note">Se cambian solo estos campos; la carátula y el resto de la etiqueta se conservan.</p>`
-      : `<p class="note">${store.id === 'folder' ? 'Solo se puede escribir en archivos MP3; ' : store.id === 'device' ? 'En el móvil no se escribe en el archivo; ' : ''}los cambios se guardan en la app y no modifican el archivo.</p>`}</div>`;
+    ${writable ? `<label class="w" style="flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:14px"><input type="checkbox" id="toFile" checked style="width:18px;height:18px;accent-color:var(--acc)">Guardar en el archivo</label><p class="note">Se cambian solo estos campos; el audio, la carátula y el resto de etiquetas se conservan. Antes se guarda una copia del original en Music-originales.</p>`
+      : `<p class="note">${store.id === 'folder' ? 'Este formato no se puede escribir (sí MP3, Opus, M4A y FLAC); ' : store.id === 'device' ? 'En el móvil no se escribe en el archivo; ' : ''}los cambios se guardan en la app y no modifican el archivo.</p>`}</div>`;
   $('#shFoot').innerHTML = `${store.list ? `<button class="btn ghost" data-sh="reread" style="margin-right:auto">Releer del archivo</button>` : ''}${edited ? '<button class="btn danger" data-sh="reset">Quitar cambios de la app</button>' : ''}<button class="btn ghost" data-sh="cancel">Cancelar</button><button class="btn" data-sh="save">Guardar</button>`;
   $('#shFoot').style.flexWrap = 'wrap';
   $('#shList').onclick = null;
@@ -3761,7 +4038,7 @@ V.revisar = () => {
   return `<h1 class="big">Revisar artistas</h1>
     <div class="panel"><p class="muted" style="margin-top:0">Busca canciones a las que les faltan artistas: los que aparecen en el título (<i>feat.</i>, <i>remix</i>…) y los que figuran en Deezer para esa canción. Nada se cambia hasta que pulses «Aplicar».</p>
       <div id="artRun">${artRunHTML()}</div>
-      ${fileOk ? `<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px"><input type="checkbox" id="artToFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también en el archivo (solo MP3; el resto se guarda en la app)</label>` : `<p class="muted" style="font-size:13px;margin:12px 0 0">Los cambios se guardan en la app y se sincronizan con el PC. Para escribirlos en los archivos, aplícalos desde el PC.</p>`}
+      ${fileOk ? `<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px"><input type="checkbox" id="artToFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también en el archivo (MP3, Opus, M4A y FLAC; antes se guarda una copia del original)</label>` : `<p class="muted" style="font-size:13px;margin:12px 0 0">Los cambios se guardan en la app y se sincronizan con el PC. Para escribirlos en los archivos, aplícalos desde el PC.</p>`}
     </div>
     ${list.length ? `<div style="display:flex;align-items:center;gap:10px;margin:18px 0 6px"><h2 style="margin:0">${plural(list.length, 'sugerencia', 'sugerencias')}</h2><span style="flex:1"></span><button class="btn ghost" data-act="artApplyAll">Aplicar todas</button></div>
       <div class="artrev">${list.map(r => { const t = L.tracks.get(r.id); return `<div class="ar-item" data-arid="${esc(r.id)}">
@@ -3778,7 +4055,7 @@ V.revisar = () => {
 function applyArtists(items) { return applyField(items, 'artist'); }
 async function applyField(items, field) {
   const toFile = $('#artToFile')?.checked && store.id === 'folder';
-  const fileIds = toFile ? items.filter(r => /\.mp3$/i.test(L.tracks.get(r.id)?.src || '')).map(r => r.id) : [];
+  const fileIds = toFile ? items.filter(r => WRITABLE_RE.test(L.tracks.get(r.id)?.src || '')).map(r => r.id) : [];
   let failed = [];
   if (fileIds.length) {
     const by = Object.fromEntries(items.map(r => [r.id, r.str]));
@@ -4158,7 +4435,7 @@ V.titulos = () => {
   const list = titleReview(), fileOk = store.id === 'folder';
   return `<h1 class="big">Revisar títulos</h1>
     <div class="panel"><p class="muted" style="margin-top:0">El título debe ser solo el título: se quitan «(Video Oficial)», «[Official Audio]», el nombre del álbum y el de los artistas. Los invitados (<i>feat.</i>) y remezcladores pasan al campo Artistas; los remixes quedan como «(Remix)» y se respetan versiones y directos. Nada se cambia hasta que pulses «Aplicar».</p>
-      ${fileOk ? `<label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="artToFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también en el archivo (solo MP3; el resto se guarda en la app)</label>` : `<p class="muted" style="font-size:13px;margin:0">Los cambios se guardan en la app y se sincronizan con el PC. Para escribirlos en los archivos, aplícalos desde el PC.</p>`}</div>
+      ${fileOk ? `<label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="artToFile" ${S.writeCoverFile ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)">Guardar también en el archivo (MP3, Opus, M4A y FLAC; antes se guarda una copia del original)</label>` : `<p class="muted" style="font-size:13px;margin:0">Los cambios se guardan en la app y se sincronizan con el PC. Para escribirlos en los archivos, aplícalos desde el PC.</p>`}</div>
     ${list.length ? `<div style="display:flex;align-items:center;gap:10px;margin:18px 0 6px"><h2 style="margin:0">${plural(list.length, 'título', 'títulos')} por limpiar</h2><span style="flex:1"></span><button class="btn ghost" data-act="titApplyAll">Aplicar todos</button></div>
       <div class="artrev">${list.map(r => { const t = L.tracks.get(r.id); return `<div class="ar-item" data-tiid="${esc(r.id)}">
         ${artHTML(t.cover, t.album || t.title, '', 'note')}

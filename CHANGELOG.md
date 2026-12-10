@@ -1,5 +1,11 @@
 # Cambios
 
+## v2.23.0
+- PC: las correcciones de título, artistas y demás datos se pueden guardar dentro de los archivos Opus, Ogg, M4A y FLAC (antes solo MP3). Solo se cambian las etiquetas: el audio y la carátula no se tocan.
+- Seguridad al escribir: antes de cambiar un archivo se guarda el original en la carpeta Music-originales; el archivo nuevo se prepara aparte y solo se sustituye si el audio es idéntico byte a byte y se puede reproducir con la misma duración. Si algo no cuadra, no se toca.
+- La biblioteca no lee las carpetas Music-originales ni Music-copias, así que no aparecen canciones duplicadas.
+- Biblioteca → Originales guardados: deshacer los cambios de un archivo o de todos.
+
 ## v2.22.1
 - Revisar títulos: detecta y quita el nombre del álbum y de los artistas estén donde estén (entre paréntesis, con guion, con dos puntos o pegados al principio o al final). Si la canción se llama igual que el álbum, no se toca.
 - Los invitados («feat.», «ft.») y remezcladores se quitan del título y se añaden al campo Artistas; los remixes quedan como «(Remix)». También se quita «(Prod. …)».
