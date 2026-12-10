@@ -1953,7 +1953,7 @@ V.inicio = () => {
     ${stm.plays ? `<div class="top1 mini" data-go="#/estadisticas">${ic('chart')}<div><div class="kicker">Tu ${MESES[new Date().getMonth()]}</div><div><b>${stm.mins.toLocaleString('es')} min</b> escuchados${sa ? ` · tu nº 1: <b>${esc(sa.name)}</b>` : ''}</div></div><span class="muted" style="margin-left:auto">Ver resumen ›</span></div>` : ''}
     ${(() => { const nw = newsData().recent.filter(r => !r.have).slice(0, 12); return nw.length ? `<h2>Novedades de tus artistas <a href="#/novedades">Ver todas</a></h2><div class="row-scroll">${nw.map(r => releaseCard(r)).join('')}</div>` : ''; })()}
     ${rec.length ? `<h2>Escuchado recientemente</h2><div class="row-scroll">${rec.join('')}</div>` : ''}
-    ${newSongs.length ? `<h2>Canciones recién agregadas <a href="#/recientes">Ver todas</a></h2>${trackList(newSongs.slice(0, 6), { ctx: 'recent-songs' })}` : ''}
+    ${newSongs.length ? `<h2>Canciones recién agregadas <span style="display:inline-flex;gap:14px"><a href="#" data-notnew="${esc(newSongs.slice(0, 6).join('\n'))}" title="No son nuevas: quitarlas de esta lista">Quitar estas</a><a href="#/recientes">Ver todas</a></span></h2>${trackList(newSongs.slice(0, 6), { ctx: 'recent-songs' })}` : ''}
     ${newAlbums.length ? `<h2>Álbumes recién agregados <a href="#/albumes?orden=recientes">Ver todos</a></h2><div class="row-scroll">${newAlbums.map(a => albumCard(a, [a.artists.join(', '), ago(a.added)].filter(Boolean).join(' · '))).join('')}</div>` : ''}
     ${pls.length ? `<h2>Tus playlists <a href="#/playlists">Ver todas</a></h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}
     ${topArtists.length ? `<h2>Tus artistas <a href="#/artistas">Ver todos</a></h2><div class="row-scroll">${topArtists.map(artistCard).join('')}</div>` : ''}`;
@@ -2404,6 +2404,7 @@ document.addEventListener('click', async e => {
   // Móvil: tocar cualquier parte de la barra del reproductor (salvo sus botones) lo abre en grande
   if (e.target.closest('#player') && !e.target.closest('button,input,[data-like]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
   const bk = e.target.closest('[data-bkrestore],[data-bkall]'); if (bk) { e.preventDefault(); if (!bk.classList.contains('armed')) { bk.classList.add('armed'); bk.textContent = '¿Seguro? Pulsa otra vez'; return; } bk.disabled = true; return restoreBackups(bk.dataset.bkrestore ? [bk.dataset.bkrestore] : await listBackups()); }
+  const nn = e.target.closest('[data-notnew]'); if (nn) { e.preventDefault(); return markNotNew(nn.dataset.notnew.split('\n')); }
   const qr = e.target.closest('[data-qrm]'); if (qr) { e.preventDefault(); e.stopPropagation(); const i = +qr.dataset.qrm; if (i > P.pos) { P.list.splice(i, 1); saveSession(); renderQueue(); } return; }
   const qa = e.target.closest('[data-qnext],[data-qadd]'); if (qa) { e.preventDefault(); const c = qa.dataset.qnext || qa.dataset.qadd; const ids = ctxIds(c); (qa.dataset.qnext ? playNextMany : addQueueMany)(ids, ctxLabel(c)); return; }
   const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
@@ -2543,11 +2544,12 @@ function openMenu(id, anchor) {
     ${store.list ? `<button data-m="reread"><svg class="ic" viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>Releer del archivo</button>` : ''}
     <button data-m="edit"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8z"/></svg>Editar información…</button>
     ${inMine ? `<button data-m="rmpl">${ic('close')}Quitar de esta playlist</button>` : ''}
+    ${recentSongs().slice(0, 200).includes(id) ? `<button data-m="notnew">${ic('close')}Quitar de recién agregadas</button>` : ''}
     <button data-m="like">${ic(isLiked(id) ? 'heart' : 'heartO')}${isLiked(id) ? 'Quitar de Me gusta' : 'Añadir a Me gusta'}</button>
     ${t.artists.map(n => `<a href="#/artista/${enc(norm(n))}">${ic('artist')}Ir a ${esc(n)}</a>`).join('')}
     ${L.albums.has(t.albumKey) ? `<a href="#/album/${enc(t.albumKey)}">${ic('album')}Ir al álbum</a>` : ''}
     ${t.section === 'playlist' ? `<a href="#/playlist/${enc('pl:' + norm(t.group))}">${ic('playlist')}Ir a la playlist</a>` : ''}`;
-  m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; ev.stopPropagation(); closeMenu(); if (b.dataset.m === 'next') playNext(id); if (b.dataset.m === 'queue') addQueue(id); if (b.dataset.m === 'like') toggleLike(id); if (b.dataset.m === 'addpl') openAddToPl(id); if (b.dataset.m === 'edit') openEdit([id]); if (b.dataset.m === 'reread') rereadTracks([id]); if (b.dataset.m === 'rmpl') { const mp = S.myPl.find(x => x.id === inMine); mp.tracks = mp.tracks.filter(x => x !== id); save('myPl'); refreshLib(); toast('Quitada de «' + mp.title + '»'); } };
+  m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; ev.stopPropagation(); closeMenu(); if (b.dataset.m === 'notnew') return markNotNew([id]); if (b.dataset.m === 'next') playNext(id); if (b.dataset.m === 'queue') addQueue(id); if (b.dataset.m === 'like') toggleLike(id); if (b.dataset.m === 'addpl') openAddToPl(id); if (b.dataset.m === 'edit') openEdit([id]); if (b.dataset.m === 'reread') rereadTracks([id]); if (b.dataset.m === 'rmpl') { const mp = S.myPl.find(x => x.id === inMine); mp.tracks = mp.tracks.filter(x => x !== id); save('myPl'); refreshLib(); toast('Quitada de «' + mp.title + '»'); } };
   m.classList.add('open'); $('#scrim').classList.add('open');
   const r = anchor.getBoundingClientRect(); const mw = m.offsetWidth, mh = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px';
@@ -4323,6 +4325,13 @@ async function fillDurations(prio) {
 }
 
 /* Recién agregadas */
+/* «No es nueva»: se le pone una fecha muy antigua (se comparte con el otro dispositivo, gana la más antigua) */
+async function markNotNew(ids) {
+  S.addedMap = { ...(S.addedMap || {}) }; for (const id of ids) S.addedMap[id] = 1;
+  DB.put('kv', 'addedMap', S.addedMap).catch(() => {}); syncSoon();
+  await loadLibrary(); route.keepScroll = true; route();
+  toast(ids.length === 1 ? 'Quitada de recién agregadas' : plural(ids.length, 'canción quitada', 'canciones quitadas') + ' de recién agregadas');
+}
 const ago = ms => { if (!ms) return ''; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? 'Hoy' : d === 1 ? 'Ayer' : d < 7 ? `Hace ${d} días` : d < 30 ? `Hace ${Math.floor(d / 7)} sem.` : new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const recentSongs = () => [...L.tracks.values()].sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 200).map(t => t.id);
 V.recientes = () => { const ids = recentSongs(); return `<div class="kicker">Biblioteca</div><h1 class="big">Recién agregadas</h1><p class="muted" style="margin-top:-4px">Las últimas ${ids.length} canciones que han llegado a tu carpeta, de la más nueva a la más antigua.</p>${actionsBar('recent-songs')}${trackList(ids, { ctx: 'recent-songs' })}`; };

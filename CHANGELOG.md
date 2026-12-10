@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.23.2
+- Recién agregadas: botón «Quitar estas» en Inicio para sacar de la lista las que se ven, y opción «Quitar de recién agregadas» en el menú ⋯ de cada canción. Se aplica también en el otro dispositivo.
+
 ## v2.23.1
 - Recién agregadas: las canciones editadas (desde Music o con mp3tag) ya no aparecen como nuevas. La app recuerda la primera fecha en que vio cada archivo y la comparte entre el PC y el móvil.
 - Las canciones que ya habías editado antes de esta versión toman la fecha de las demás canciones de su carpeta.
