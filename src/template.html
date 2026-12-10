@@ -1644,12 +1644,18 @@ function queueRow(id, i, offset, upcoming) {
     <button class="iconbtn more" data-menu="${esc(id)}">${ic('more')}</button></div>`;
 }
 const Q_SHOWN = 80;
+/* Duración de lo que queda en la cola (sin contar la que suena); «≈» si alguna aún no tiene duración */
+function queueTime() {
+  let sec = 0, unknown = 0;
+  for (const id of P.list.slice(P.pos + 1)) { const d = L.tracks.get(id)?.duration; if (d > 0) sec += d; else unknown++; }
+  return (unknown ? '≈ ' : '') + (sec ? fmtLong(sec) : '—');
+}
 function queueHTML() {
   if (!P.cur) return '<div class="empty">La cola está vacía</div>';
   const up = P.list.slice(P.pos + 1, P.pos + 1 + Q_SHOWN), more = P.list.length - P.pos - 1 - up.length;
   return `<div class="qtools"><button class="chip" data-act="qSave">${ic('save')}Guardar como playlist</button>${up.length ? `<button class="chip" data-act="qClear">Vaciar</button>` : ''}</div>
     <h4>Sonando</h4>${queueRow(P.cur, P.pos, 0)}
-    <h4>A continuación${up.length ? ` <span class="muted" style="font-weight:500">· ${P.list.length - P.pos - 1}</span>` : ''}</h4>
+    <h4>A continuación${up.length ? ` <span class="muted" style="font-weight:500">· ${plural(P.list.length - P.pos - 1, 'canción', 'canciones')} · ${queueTime()}</span>` : ''}</h4>
     <div class="qup">${up.map((id, i) => queueRow(id, i, P.pos + 1, true)).join('') || '<div class="muted" style="padding:8px">Nada más en la cola</div>'}</div>
     ${more > 0 ? `<div class="muted" style="padding:8px;font-size:13px">y ${plural(more, 'canción', 'canciones')} más</div>` : ''}`;
 }

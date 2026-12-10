@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.20.2
+- Cola: junto al número de canciones que quedan se muestra cuánto duran en total (por ejemplo «12 canciones · 45 min»).
+
 ## v2.20.1
 - Igualar el volumen: ahora solo hay «Automático» o «Desactivado». En automático, si escuchas un álbum en orden se respetan los cambios de volumen del disco, y en aleatorio, playlists, Me gusta o radio se iguala cada canción.
 
