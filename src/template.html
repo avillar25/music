@@ -242,6 +242,10 @@ body.qdragging #npIn,body.qdragging .qbody{touch-action:none}
 #handoffBar .hb-t small{font-size:12px;color:var(--mute)}#handoffBar .hb-t small:first-child{color:var(--acc);font-weight:650}
 #handoffBar .btn{padding:8px 14px;min-height:0;flex:none}
 body:has(#np.open) #handoffBar{display:none}
+.h2link{all:unset;cursor:pointer;font-size:13px;font-weight:700;color:var(--mute)}.h2link:hover{color:var(--text)}
+.recx{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:50%;border:0;background:#000c;color:#fff;font-size:15px;cursor:pointer;z-index:3;display:grid;place-items:center}
+.recx:hover{background:var(--acc)}
+#recAlbums.rec-edit .card{outline:1px dashed var(--acc);outline-offset:-2px}
 .lib-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .lib-links .panel{display:flex;align-items:center;gap:12px;margin:0;min-width:0}
 .lib-links .panel>div{min-width:0}.lib-links .panel .muted{font-size:13px}.lib-links .panel>span{margin-left:auto}
@@ -1344,7 +1348,7 @@ async function loadLibrary() {
       let a = L.albums.get(t.albumKey);
       if (!a) { a = { id: t.albumKey, title: t.albumTitle || t.album || 'Sin álbum', artists: t.albumArtistMain ? [t.albumArtistMain] : t.albumArtists, year: t.year, tracks: [], cover: null, added: 0, genre: t.genre, dirs: new Set() }; L.albums.set(a.id, a); }
       a.dirs.add(t.albumDir || t.dir);
-      a.tracks.push(t.id); a.cover ||= t.cover; a.year ||= t.year; a.added = Math.max(a.added, addedAt(t));
+      a.tracks.push(t.id); a.cover ||= t.cover; a.year ||= t.year; { const d = addedAt(t); if (d > 0) a.added = a.added ? Math.min(a.added, d) : d; } // llegada del álbum = su canción más antigua
       for (const n of a.artists) artistOf(n).albums.add(a.id);
       if (t.albumArtistMain) for (const n of t.albumArtists) if (!a.artists.some(x => norm(x) === norm(n))) artistOf(n).appears.add(a.id);
       for (const n of t.artists) if (!t.albumArtists.some(x => norm(x) === norm(n))) artistOf(n).appears.add(a.id);
@@ -1954,7 +1958,7 @@ V.inicio = () => {
     ${(() => { const nw = newsData().recent.filter(r => !r.have).slice(0, 12); return nw.length ? `<h2>Novedades de tus artistas <a href="#/novedades">Ver todas</a></h2><div class="row-scroll">${nw.map(r => releaseCard(r)).join('')}</div>` : ''; })()}
     ${rec.length ? `<h2>Escuchado recientemente</h2><div class="row-scroll">${rec.join('')}</div>` : ''}
     ${newSongs.length ? `<h2>Canciones recién agregadas <span style="display:inline-flex;gap:14px"><a href="#" data-notnew="${esc(newSongs.slice(0, 6).join('\n'))}" title="No son nuevas: quitarlas de esta lista">Quitar estas</a><a href="#/recientes">Ver todas</a></span></h2>${trackList(newSongs.slice(0, 6), { ctx: 'recent-songs' })}` : ''}
-    ${newAlbums.length ? `<h2>Álbumes recién agregados <a href="#/albumes?orden=recientes">Ver todos</a></h2><div class="row-scroll">${newAlbums.map(a => albumCard(a, [a.artists.join(', '), ago(a.added)].filter(Boolean).join(' · '))).join('')}</div>` : ''}
+    ${newAlbums.length ? `<h2>Álbumes recién agregados <span style="display:inline-flex;gap:14px"><button class="h2link" data-act="recAlEdit">Quitar…</button><a href="#/albumes?orden=recientes">Ver todos</a></span></h2><div class="row-scroll" id="recAlbums">${newAlbums.map(a => albumCard(a, [a.artists.join(', '), ago(a.added)].filter(Boolean).join(' · ')).replace('<div class="card"', `<div class="card" data-alid="${esc(a.id)}"`)).join('')}</div>` : ''}
     ${pls.length ? `<h2>Tus playlists <a href="#/playlists">Ver todas</a></h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}
     ${topArtists.length ? `<h2>Tus artistas <a href="#/artistas">Ver todos</a></h2><div class="row-scroll">${topArtists.map(artistCard).join('')}</div>` : ''}`;
 };
@@ -2404,6 +2408,7 @@ document.addEventListener('click', async e => {
   // Móvil: tocar cualquier parte de la barra del reproductor (salvo sus botones) lo abre en grande
   if (e.target.closest('#player') && !e.target.closest('button,input,[data-like]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
   const bk = e.target.closest('[data-bkrestore],[data-bkall]'); if (bk) { e.preventDefault(); if (!bk.classList.contains('armed')) { bk.classList.add('armed'); bk.textContent = '¿Seguro? Pulsa otra vez'; return; } bk.disabled = true; return restoreBackups(bk.dataset.bkrestore ? [bk.dataset.bkrestore] : await listBackups()); }
+  const rx = e.target.closest('[data-notnewal]'); if (rx) { e.preventDefault(); e.stopPropagation(); const a = L.albums.get(rx.dataset.notnewal); if (a) markNotNew(a.tracks, '«' + a.title + '» quitado de recién agregados'); return; }
   const nn = e.target.closest('[data-notnew]'); if (nn) { e.preventDefault(); return markNotNew(nn.dataset.notnew.split('\n')); }
   const qr = e.target.closest('[data-qrm]'); if (qr) { e.preventDefault(); e.stopPropagation(); const i = +qr.dataset.qrm; if (i > P.pos) { P.list.splice(i, 1); saveSession(); renderQueue(); } return; }
   const qa = e.target.closest('[data-qnext],[data-qadd]'); if (qa) { e.preventDefault(); const c = qa.dataset.qnext || qa.dataset.qadd; const ids = ctxIds(c); (qa.dataset.qnext ? playNextMany : addQueueMany)(ids, ctxLabel(c)); return; }
@@ -2452,6 +2457,9 @@ document.addEventListener('click', async e => {
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
   else if (act === 'artRun') runArtistCheck();
+  else if (act === 'recAlEdit') { e.preventDefault(); const row = $('#recAlbums'); if (!row) return; const on = row.classList.toggle('rec-edit'); el.textContent = on ? 'Listo' : 'Quitar…';
+    if (on) row.querySelectorAll('[data-alid]').forEach(c => { if (!c.querySelector('.recx')) c.insertAdjacentHTML('beforeend', `<button class="recx" data-notnewal="${esc(c.dataset.alid)}" title="No es nuevo: quitar de recién agregados">✕</button>`); });
+    else row.querySelectorAll('.recx').forEach(x => x.remove()); }
   else if (act === 'titApply' || act === 'titIgnore') {
     const box = el.closest('[data-tiid]'), id = box.dataset.tiid, r = cleanTitleSuggestion(L.tracks.get(id)); if (!r) return;
     if (act === 'titIgnore') { S.titIgnore = { ...S.titIgnore, [id]: r.str }; save('titIgnore'); route.keepScroll = true; route(); return; }
@@ -4326,11 +4334,11 @@ async function fillDurations(prio) {
 
 /* Recién agregadas */
 /* «No es nueva»: se le pone una fecha muy antigua (se comparte con el otro dispositivo, gana la más antigua) */
-async function markNotNew(ids) {
+async function markNotNew(ids, msg) {
   S.addedMap = { ...(S.addedMap || {}) }; for (const id of ids) S.addedMap[id] = 1;
   DB.put('kv', 'addedMap', S.addedMap).catch(() => {}); syncSoon();
   await loadLibrary(); route.keepScroll = true; route();
-  toast(ids.length === 1 ? 'Quitada de recién agregadas' : plural(ids.length, 'canción quitada', 'canciones quitadas') + ' de recién agregadas');
+  toast(msg || (ids.length === 1 ? 'Quitada de recién agregadas' : plural(ids.length, 'canción quitada', 'canciones quitadas') + ' de recién agregadas'));
 }
 const ago = ms => { if (!ms) return ''; const d = Math.floor((Date.now() - ms) / 864e5); return d <= 0 ? 'Hoy' : d === 1 ? 'Ayer' : d < 7 ? `Hace ${d} días` : d < 30 ? `Hace ${Math.floor(d / 7)} sem.` : new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const recentSongs = () => [...L.tracks.values()].sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 200).map(t => t.id);

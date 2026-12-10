@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.23.3
+- Álbumes recién agregados: la fecha de un álbum es la de su canción más antigua, así que editar alguna de sus canciones ya no lo sube a la lista.
+- Botón «Quitar…» en Álbumes recién agregados: aparece una ✕ en cada álbum para sacarlo de la lista (se aplica también en el otro dispositivo).
+
 ## v2.23.2
 - Recién agregadas: botón «Quitar estas» en Inicio para sacar de la lista las que se ven, y opción «Quitar de recién agregadas» en el menú ⋯ de cada canción. Se aplica también en el otro dispositivo.
 
