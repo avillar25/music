@@ -1938,13 +1938,17 @@ V.inicio = () => {
   if (!L.tracks.size) return emptyLibrary();
   const h = new Date().getHours();
   const hi = h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
+  // Un álbum solo cuenta como escuchado si has oído al menos 3 de sus canciones (o todas, si tiene menos)
+  const heard = new Map(); const since = Date.now() - 14 * 864e5;
+  for (let i = S.history.length - 1; i >= 0 && S.history[i][1] >= since; i--) { const t = L.tracks.get(S.history[i][0]); if (t) (heard.get(t.albumKey) || heard.set(t.albumKey, new Set()).get(t.albumKey)).add(t.id); }
+  const albumHeard = a => (heard.get(a.id)?.size || 0) >= Math.min(3, a.tracks.length);
   const rec = S.recents.map(r => {
     const [k, ...rest] = r.split(':'); const id = rest.join(':');
-    if (k === 'album' && L.albums.has(id)) return albumCard(L.albums.get(id));
+    if (k === 'album' && L.albums.has(id)) return albumHeard(L.albums.get(id)) ? albumCard(L.albums.get(id)) : '';
     if (k === 'playlist' && L.playlists.has(id)) return playlistCard(L.playlists.get(id));
     if (k === 'folder' && L.folders.has(id)) return folderCard(L.folders.get(id));
     if ((k === 'artist' || k === 'radio') && L.artists.has(id)) return artistCard(L.artists.get(id));
-    if (k === 'tr' && L.tracks.has(id)) { const t = L.tracks.get(id); return L.albums.has(t.albumKey) ? albumCard(L.albums.get(t.albumKey)) : ''; }
+    if (k === 'tr' && L.tracks.has(id)) { const t = L.tracks.get(id); const a = L.albums.get(t.albumKey); return a && albumHeard(a) ? albumCard(a) : ''; }
     return '';
   }).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 12);
   const newAlbums = [...L.albums.values()].sort((a, b) => b.added - a.added).slice(0, 12);
@@ -2212,7 +2216,17 @@ function searchResults() {
   const albs = [...L.albums.values()].filter(a => hit(a.title + ' ' + a.artists.join(' '))).slice(0, 12);
   const pls = [...L.playlists.values()].filter(p => hit(p.title)).slice(0, 12);
   const fols = [...L.folders.values()].filter(f => hit(f.title)).slice(0, 12);
-  const trs = [...L.tracks.values()].filter(t => hit(t.title + ' ' + t.artist + ' ' + t.album)).slice(0, 50).map(t => t.id);
+  // La misma canción en varios sitios (álbum y playlists) sale una sola vez: se queda la del álbum
+  const seen = new Map();
+  for (const t of L.tracks.values()) {
+    if (!hit(t.title + ' ' + t.artist + ' ' + t.album)) continue;
+    const k = cleanTitle(t.title) + '|' + t.artists.map(norm).sort().join(',');
+    const list = seen.get(k) || seen.set(k, []).get(k);
+    const dup = list.find(o => !(o.duration > 0 && t.duration > 0) || Math.abs(o.duration - t.duration) <= 3);
+    if (!dup) list.push(t);
+    else if ((t.section === 'album' && dup.section !== 'album') || (isLiked(t.id) && !isLiked(dup.id) && dup.section === t.section)) list[list.indexOf(dup)] = t;
+  }
+  const trs = [...seen.values()].flat().slice(0, 50).map(t => t.id);
   if (!arts.length && !albs.length && !pls.length && !fols.length && !trs.length) return `<div class="empty">No hay nada que coincida con «${esc(searchQ)}»</div>`;
   return `${trs.length ? `<h2>Canciones</h2>${trackList(trs.slice(0, 50), {})}` : ''}
     ${arts.length ? `<h2>Artistas</h2><div class="row-scroll">${arts.map(artistCard).join('')}</div>` : ''}

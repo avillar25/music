@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.23.5
+- Búsqueda: si la misma canción está en el álbum y en varias playlists, sale una sola vez (la del álbum). Las versiones con distinta duración (extendidas, remixes…) se siguen mostrando por separado.
+- Escuchado recientemente: un álbum solo aparece si has escuchado al menos 3 de sus canciones en las últimas dos semanas (o todas, si tiene menos de 3).
+
 ## v2.23.4
 - Revisar títulos: ya no propone «cambios» que dejan el título igual (pasaba con títulos con espacios o caracteres invisibles al principio o al final) ni atribuye mal el motivo.
 
