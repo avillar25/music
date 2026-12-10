@@ -234,6 +234,12 @@ body.qdragging #npIn,body.qdragging .qbody{touch-action:none}
 .normopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
 .normopt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--panel2);cursor:pointer;border:1px solid transparent}
 .normopt.on{border-color:var(--acc)}.normopt input{accent-color:var(--acc);margin-top:3px}.normopt b{display:block;font-size:14px}.normopt small{color:var(--mute);font-size:12.5px;line-height:1.35}
+#handoffBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabs) + var(--safe-b) + var(--player) + 12px);z-index:61;display:flex;align-items:center;gap:12px;padding:8px;border-radius:14px;background:var(--panel2);box-shadow:0 8px 28px #000a;border:1px solid var(--acc);width:min(560px,calc(100vw - 20px))}
+#handoffBar .art{width:46px;height:46px;border-radius:6px;flex:none}
+#handoffBar .hb-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}#handoffBar .hb-t b,#handoffBar .hb-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#handoffBar .hb-t small{font-size:12px;color:var(--mute)}#handoffBar .hb-t small:first-child{color:var(--acc);font-weight:650}
+#handoffBar .btn{padding:8px 14px;min-height:0;flex:none}
+body:has(#np.open) #handoffBar{display:none}
 .lib-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .lib-links .panel{display:flex;align-items:center;gap:12px;margin:0;min-width:0}
 .lib-links .panel>div{min-width:0}.lib-links .panel .muted{font-size:13px}.lib-links .panel>span{margin-left:auto}
@@ -838,7 +844,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1475,6 +1481,7 @@ async function loadCurrent(autoplay) {
   measureSoon(id); const nxId = P.list[P.pos + 1]; if (nxId) setTimeout(() => measureSoon(nxId), 8000);
   if (autoplay) { try { await audio.play(); } catch (e) { if (e?.name === 'NotAllowedError') toast('Pulsa ▶ para escuchar'); } }
   S.plays[id] = (S.plays[id] || 0) + (autoplay ? 1 : 0); save('plays');
+  if (autoplay) { S.lastPlayAt = Date.now(); save('lastPlayAt'); $('#handoffBar')?.remove(); syncSoon(); }
   if (autoplay) { const rc = (P.ctx || 'tr:' + id).replace(/\|mg$/, ''); S.recents = [rc, ...S.recents.filter(x => x !== rc)].slice(0, 24); save('recents'); }
   saveSession(); renderPlayer(); markPlaying(); renderQueue(); mediaSession(t);
   if (store.prefetch && autoplay) { const nx = L.tracks.get(P.list[P.pos + 1]); if (nx) store.prefetch(nx.src || nx.path); }
@@ -1497,6 +1504,38 @@ audio.addEventListener('error', async () => {
   console.warn('audio error', err?.code, err?.message, audio.src);
 });
 function saveSession() { S.session = { list: P.list, base: P.base, pos: P.pos, ctx: P.ctx, t: audio.currentTime || 0 }; save('session'); }
+/* ---------- Seguir en el otro dispositivo (móvil ↔ PC) ---------- */
+let OTHER_SESS = null;
+function mySession() {
+  if (!P.cur || !S.lastPlayAt) return null;
+  const a = Math.max(0, P.pos - 50), list = P.list.slice(a, P.pos + 400);
+  return { list, pos: P.pos - a, t: Math.round(audio.currentTime || 0), ctx: P.ctx || null, shuffle: !!S.shuffle, at: S.lastPlayAt };
+}
+function handoffOffer() {
+  const o = OTHER_SESS; if (!o?.list?.length) return null;
+  if (o.at <= (S.lastPlayAt || 0) || Date.now() - o.at > 24 * 3600e3) return null;
+  if (localStorage.getItem('music-handoff-no') === String(o.at)) return null;
+  const t = L.tracks.get(o.list[o.pos]); return t ? { o, t } : null;
+}
+function renderHandoff() {
+  let bar = $('#handoffBar'); const h = handoffOffer();
+  if (!h) { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'handoffBar'; document.body.appendChild(bar); }
+  const m = Math.floor(h.o.t / 60), sec = String(h.o.t % 60).padStart(2, '0'), left = h.o.list.length - h.o.pos - 1;
+  bar.innerHTML = `${artHTML(h.t.cover, h.t.title)}<div class="hb-t"><small>Sonando en ${OTHER === 'pc' ? 'el PC' : 'el móvil'} · ${m}:${sec}</small><b>${esc(h.t.title)}</b><small>${esc(h.t.artists.join(', '))}${left > 0 ? ' · y ' + plural(left, 'canción', 'canciones') + ' más en la cola' : ''}</small></div><button class="btn" data-act="handoffGo">Seguir aquí</button><button class="iconbtn" data-act="handoffNo" title="Ahora no">✕</button>`;
+  hydrateArt(bar);
+}
+async function handoffGo() {
+  const h = handoffOffer(); if (!h) return; const o = h.o;
+  const ids = o.list.filter(id => L.tracks.has(id)); const start = Math.max(0, ids.indexOf(o.list[o.pos]));
+  localStorage.setItem('music-handoff-no', String(o.at)); $('#handoffBar')?.remove();
+  const sh = S.shuffle; S.shuffle = false;
+  await playList(ids, start, { ctx: o.ctx, exact: true });
+  S.shuffle = sh; save('shuffle');
+  const seek = () => { if (o.t > 3) audio.currentTime = o.t; };
+  if (audio.readyState >= 1) seek(); else audio.addEventListener('loadedmetadata', seek, { once: true });
+  toast('Siguiendo donde lo dejaste en ' + (OTHER === 'pc' ? 'el PC' : 'el móvil'));
+}
 async function next(auto) {
   if (!P.list.length) return;
   if (auto && S.repeat === 'one') { commitListen(); audio.currentTime = 0; audio.play(); return; }
@@ -1534,6 +1573,8 @@ function addQueue(id) { if (!P.cur) return playList([id]); P.list.push(id); P.ba
 audio.addEventListener('ended', () => next(true));
 audio.addEventListener('play', renderPlayState);
 audio.addEventListener('pause', () => { LS.last = 0; renderPlayState(); saveSession(); });
+audio.addEventListener('pause', () => { if (P.cur && S.lastPlayAt) { S.lastPlayAt = Date.now(); save('lastPlayAt'); syncSoon(); } });
+audio.addEventListener('play', () => { if (P.cur) { S.lastPlayAt = Date.now(); save('lastPlayAt'); $('#handoffBar')?.remove(); } });
 audio.addEventListener('timeupdate', () => { if (audio.paused || LS.id !== P.cur) return; const now = performance.now(); if (LS.last) LS.acc += Math.min(2, (now - LS.last) / 1000); LS.last = now; });
 addEventListener('pagehide', () => { commitListen(); try { DB.put('kv', 'history', S.history); } catch {} });
 audio.addEventListener('loadedmetadata', () => {
@@ -2379,6 +2420,8 @@ document.addEventListener('click', async e => {
   else if (act === 'newFolder') openNameSheet({ title: 'Nueva carpeta', placeholder: 'Nombre de la carpeta', ok: 'Crear', onOk: name => { const f = newMyFolder(name, el.dataset.folder || null); loadLibrary().then(() => { location.hash = '#/carpeta/' + enc(f.id); }); } });
   else if (act === 'webCovers') fetchMissingCovers();
   else if (act === 'artRun') runArtistCheck();
+  else if (act === 'handoffGo') handoffGo();
+  else if (act === 'handoffNo') { const h = handoffOffer(); if (h) localStorage.setItem('music-handoff-no', String(h.o.at)); $('#handoffBar')?.remove(); }
   else if (act === 'backups') openBackups();
   else if (act === 'newsRun') runNews();
   else if (act === 'qSave') saveQueueAsPl();
@@ -3579,8 +3622,12 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     for (const [id, l] of Object.entries(S.loud)) if (loud[id] == null) { loud[id] = l; loudNew = true; }
     for (const [id, l] of Object.entries(remote?.loud || {})) if (S.loud[id] == null) { S.loud[id] = l; loudGot++; }
     if (loudGot) { S.loud = { ...S.loud }; DB.put('kv', 'loud', S.loud).catch(() => {}); applyVolume(); }
-    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud };
-    const needWrite = !remote || durNew || loudNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
+    // Qué suena en cada dispositivo, para poder seguir en el otro
+    const sess = { ...(remote?.sess || {}) }, mine = mySession(); let sessNew = false;
+    if (mine && stable(mine) !== stable(sess[DEV])) { sess[DEV] = mine; sessNew = true; }
+    OTHER_SESS = sess[OTHER] || null;
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess };
+    const needWrite = !remote || durNew || loudNew || sessNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {
       if (await syncCanWrite()) { if (txt) await backupSync(rel, txt, remote).catch(e => console.warn('Copia', e)); await syncWrite(rel, JSON.stringify(data)); wrote = true; }
@@ -3595,6 +3642,7 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
     if (changedLocal || histChanged || playsChanged || durGot) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
     if (!noPerm) writeTrackList(rel).catch(() => {});
+    renderHandoff();
     if (manual) toast(noPerm ? 'Leído, pero falta permiso para guardar en la carpeta' : 'Sincronizado');
     else if (changedLocal && !quiet) toast('Datos actualizados desde el otro dispositivo');
     return true;
@@ -4063,6 +4111,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
   setTimeout(() => { if (L.tracks.size && Date.now() - (+localStorage.getItem('music-newsrun') || 0) > 864e5) runNews({ quiet: true }); }, 20000);
   // Al volver de los ajustes de Android (permiso de archivos) o a la pestaña, se vuelve a mirar la carpeta
   document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'hidden' && P.cur && syncAvailable() && !importing) { cloudSync({ quiet: true }); return; } // deja apuntado qué sonaba para seguir en el otro dispositivo
     if (document.visibilityState !== 'visible' || importing) return;
     if (updPending) { updPending = false; installUpdate(); return; }
     autoLikesSoon();

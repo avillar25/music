@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.21.0
+- Seguir en el otro dispositivo: si estabas escuchando en el móvil y abres el PC (o al revés), aparece un aviso con la canción, el minuto y lo que queda en la cola, y con «Seguir aquí» continúas justo donde lo dejaste, con la misma cola.
+- Cada dispositivo deja apuntado qué suena al cambiar de canción, al pausar y al salir de la app; el aviso se ofrece durante 24 horas.
+
 ## v2.20.2
 - Cola: junto al número de canciones que quedan se muestra cuánto duran en total (por ejemplo «12 canciones · 45 min»).
 
