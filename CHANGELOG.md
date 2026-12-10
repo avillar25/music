@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.23.1
+- Recién agregadas: las canciones editadas (desde Music o con mp3tag) ya no aparecen como nuevas. La app recuerda la primera fecha en que vio cada archivo y la comparte entre el PC y el móvil.
+- Las canciones que ya habías editado antes de esta versión toman la fecha de las demás canciones de su carpeta.
+
 ## v2.23.0
 - PC: las correcciones de título, artistas y demás datos se pueden guardar dentro de los archivos Opus, Ogg, M4A y FLAC (antes solo MP3). Solo se cambian las etiquetas: el audio y la carátula no se tocan.
 - Seguridad al escribir: antes de cambiar un archivo se guarda el original en la carpeta Music-originales; el archivo nuevo se prepara aparte y solo se sustituye si el audio es idéntico byte a byte y se puede reproducir con la misma duración. Si algo no cuadra, no se toca.

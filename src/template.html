@@ -847,7 +847,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1114,7 +1114,29 @@ function probeDuration(file) {
 let importing = false;
 const sigOf = x => (x.size || 0) + ':' + (x.mtime || 0);
 /* Fecha en que la canción llegó a tu carpeta: la del archivo (más fiable que cuándo la leyó la app) */
-const addedAt = t => t.mtime || (+String(t.sig || '').split(':')[1] || 0) || t.added || 0;
+const fileMtime = t => t.mtime || (+String(t.sig || '').split(':')[1] || 0) || t.added || 0;
+/* Fecha de llegada: la primera fecha de archivo que vio la app (al editar etiquetas, aquí o con mp3tag, el archivo
+   cambia de fecha, pero la canción no es nueva). Se comparte entre dispositivos. */
+const addedAt = t => Math.min(S.addedMap?.[t.id] || Infinity, fileMtime(t)) || 0;
+function rememberAdded() {
+  let ch = false; const m = S.addedMap || (S.addedMap = {});
+  for (const t of L.tracks.values()) { const f = fileMtime(t); if (f && !(m[t.id] <= f)) { m[t.id] = f; ch = true; } }
+  if (ch) { S.addedMap = { ...m }; DB.put('kv', 'addedMap', S.addedMap).catch(() => {}); }
+}
+/* Canciones editadas antes de existir este arreglo: se les da la fecha de las demás canciones de su carpeta */
+async function fixEditedDates() {
+  if (store?.id !== 'folder' || localStorage.getItem('music-fixdates')) return;
+  const list = await listBackups().catch(() => null); if (!list) return;
+  const m = S.addedMap || {}; let ch = 0;
+  for (const rel of list) {
+    const t = [...L.tracks.values()].find(x => x.src === rel); if (!t) continue;
+    const sib = [...L.tracks.values()].filter(x => x.dir === t.dir && x.id !== t.id && !list.includes(x.src)).map(x => m[x.id] || fileMtime(x)).filter(Boolean);
+    const guess = sib.length ? Math.min(...sib) : (t.added || 0);
+    if (guess && guess < (m[t.id] || Infinity)) { m[t.id] = guess; ch++; }
+  }
+  if (ch) { S.addedMap = { ...m }; DB.put('kv', 'addedMap', S.addedMap).catch(() => {}); await loadLibrary(); route.keepScroll = true; route(); }
+  localStorage.setItem('music-fixdates', '1');
+}
 const SCAN_V = 4; // subir para volver a leer (una vez) las canciones que se quedaron sin carátula
 function busyShow(t, sub = '') { $('#busy').classList.add('show'); $('#busyT').textContent = t; $('#busyS').textContent = sub; $('#busyP').style.width = '0%'; $('#busyN').textContent = ''; }
 function busyHide() { $('#busy').classList.remove('show'); }
@@ -1316,6 +1338,7 @@ async function loadLibrary() {
     const key = 'al:' + norm(artist) + '|' + norm(title);
     for (const t of ts) { t.albumKey = key; t.albumTitle = title; t.albumArtistMain = artist; }
   }
+  rememberAdded();
   for (const t of L.tracks.values()) {
     if (t.section === 'album') {
       let a = L.albums.get(t.albumKey);
@@ -2357,6 +2380,7 @@ function route() {
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
   renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare();
   if (name === 'biblioteca') backupsPanel();
+  if (name === 'inicio' || name === 'recientes') fixEditedDates();
   if (name === 'album' || name === 'playlist') { const ids = (name === 'album' ? L.albums.get(dec(rest.join('/'))) : L.playlists.get(dec(rest.join('/'))))?.tracks || []; if (ids.some(id => !(L.tracks.get(id)?.duration > 0))) fillDurations(ids); } if (q.get('t')) setTimeout(() => flashTrack(q.get('t')), 60); document.querySelectorAll('#view .pager-box').forEach(b => pagerApply(b));
   if (!route.keepScroll) $('#main').scrollTop = 0; route.keepScroll = false;
   closeNP(true);
@@ -3243,6 +3267,7 @@ async function writeTagsToFiles(ids, valsFor) {
       // comprobaciones antes de tocar nada
       if (TAGW.audioPrint(buf, rel) !== TAGW.audioPrint(out, rel)) throw new Error('el audio no sería idéntico');
       if (!/\.mp3$/i.test(rel)) { const d0 = t.duration || await decodedSeconds(buf), d1 = await decodedSeconds(out); if (!(d1 > 0) || (d0 > 0 && Math.abs(d1 - d0) > 1)) throw new Error('el archivo nuevo no se puede reproducir bien'); }
+      S.addedMap = { ...(S.addedMap || {}), [id]: Math.min(S.addedMap?.[id] || Infinity, fileMtime(t), file.lastModified) }; DB.put('kv', 'addedMap', S.addedMap).catch(() => {});
       await backupOriginal(root, rel, file);
       const w = await fh.createWritable(); await w.write(out); await w.close(); // se escribe en una copia temporal y se cambia al cerrar
       ok++;
@@ -3918,8 +3943,12 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     const sess = { ...(remote?.sess || {}) }, mine = mySession(); let sessNew = false;
     if (mine && stable(mine) !== stable(sess[DEV])) { sess[DEV] = mine; sessNew = true; }
     OTHER_SESS = sess[OTHER] || null;
-    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess };
-    const needWrite = !remote || durNew || loudNew || sessNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
+    const added = { ...(remote?.added || {}) }; let addedNew = false, addedGot = false;
+    for (const [id, v] of Object.entries(S.addedMap || {})) if (!(added[id] <= v)) { added[id] = v; addedNew = true; }
+    for (const [id, v] of Object.entries(remote?.added || {})) if (!(S.addedMap?.[id] <= v)) { S.addedMap = { ...(S.addedMap || {}), [id]: v }; addedGot = true; }
+    if (addedGot) DB.put('kv', 'addedMap', S.addedMap).catch(() => {});
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess, added };
+    const needWrite = !remote || durNew || loudNew || sessNew || addedNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {
       if (await syncCanWrite()) { if (txt) await backupSync(rel, txt, remote).catch(e => console.warn('Copia', e)); await syncWrite(rel, JSON.stringify(data)); wrote = true; }
@@ -3932,7 +3961,7 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     S.syncPlays = noPerm ? { ...(remote.plays || {}) } : { ...plays };
     S.syncInfo = { at: now, rel, err: noPerm ? 'perm' : null, wrote };
     for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
-    if (changedLocal || histChanged || playsChanged || durGot) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
+    if (changedLocal || histChanged || playsChanged || durGot || addedGot) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
     if (!noPerm) writeTrackList(rel).catch(() => {});
     renderHandoff();
     if (manual) toast(noPerm ? 'Leído, pero falta permiso para guardar en la carpeta' : 'Sincronizado');
