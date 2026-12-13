@@ -851,7 +851,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, relDate: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1223,7 +1223,7 @@ async function syncSource({ quiet = false, force = false } = {}) {
   catch (e) { busyHide(); toast('No puedo leer la carpeta: ' + (e.message || e)); return; }
   busyHide();
   await scanEntries(entries, { prune: true, quiet, force });
-  cloudSync({ quiet: true }).finally(() => setTimeout(() => fillDurations(), 1500));
+  cloudSync({ quiet: true }).finally(() => { setTimeout(() => fillDurations(), 1500); setTimeout(() => fillReleaseDates(), 6000); });
   autoLikesSoon();
 }
 function rankImg(p) { const n = norm(stripExt(baseName(p))); const i = COVER_NAMES.indexOf(n); return i < 0 ? 99 : i; }
@@ -1278,7 +1278,7 @@ async function importTrack(x, coverDone, copy) {
   const tr = {
     id: c.path, path: c.path, src: copy ? c.path : rel, sig: sigOf(x), scanV: SCAN_V, section: c.section, group, title, artist, albumArtist, album: album || '',
     track: parseInt(tags.track) || numsFromName(fname).track || 0, disc: parseInt(tags.disc) || numsFromName(fname).disc || discFromDir(dirOf(c.path)) || 1,
-    year: (String(tags.year || '').match(/\d{4}/) || [''])[0], genre: tags.genre || '',
+    year: (String(tags.year || '').match(/\d{4}/) || [''])[0], date: (String(tags.year || '').match(/\d{4}-\d{2}(-\d{2})?/) || [''])[0], genre: tags.genre || '',
     duration, picKey, dir: dirOf(c.path), size: file.size, mtime: x.mtime || 0, added: Date.now(), rgLufs: isFinite(tags.rg) ? Math.round((-18 - tags.rg) * 10) / 10 : undefined,
   };
   const old = await DB.get('tracks', c.path); if (old) tr.added = old.added;
@@ -1951,8 +1951,8 @@ V.inicio = () => {
     if (k === 'tr' && L.tracks.has(id)) { const t = L.tracks.get(id); const a = L.albums.get(t.albumKey); return a && albumHeard(a) ? albumCard(a) : ''; }
     return '';
   }).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 12);
-  const newAlbums = [...L.albums.values()].sort((a, b) => b.added - a.added).slice(0, 12);
-  const newSongs = [...L.tracks.values()].filter(t => t.section !== 'album' || !L.albums.has(t.albumKey) || !newAlbums.some(a => a.id === t.albumKey)).sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 20).map(t => t.id);
+  const newAlbums = [...L.albums.values()].filter(a => albumRelease(a)).sort((a, b) => albumRelease(b).localeCompare(albumRelease(a))).slice(0, 12);
+  const newSongs = [...L.tracks.values()].sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 20).map(t => t.id);
   const pls = [...L.playlists.values()].sort((a, b) => b.added - a.added).slice(0, 12);
   const topArtists = [...L.artists.values()].map(a => [a, [...a.tracks].reduce((s, id) => s + (S.plays[id] || 0), 0) + a.albums.size * 0.1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]);
   const stm = computeStats('mes'); const sa = stm.artists[0] && L.artists.get(stm.artists[0][0]);
@@ -1962,7 +1962,7 @@ V.inicio = () => {
     ${(() => { const nw = newsData().recent.filter(r => !r.have).slice(0, 12); return nw.length ? `<h2>Novedades de tus artistas <a href="#/novedades">Ver todas</a></h2><div class="row-scroll">${nw.map(r => releaseCard(r)).join('')}</div>` : ''; })()}
     ${rec.length ? `<h2>Escuchado recientemente</h2><div class="row-scroll">${rec.join('')}</div>` : ''}
     ${newSongs.length ? `<h2>Canciones recién agregadas <span style="display:inline-flex;gap:14px"><a href="#" data-notnew="${esc(newSongs.slice(0, 6).join('\n'))}" title="No son nuevas: quitarlas de esta lista">Quitar estas</a><a href="#/recientes">Ver todas</a></span></h2>${trackList(newSongs.slice(0, 6), { ctx: 'recent-songs' })}` : ''}
-    ${newAlbums.length ? `<h2>Álbumes recién agregados <span style="display:inline-flex;gap:14px"><button class="h2link" data-act="recAlEdit">Quitar…</button><a href="#/albumes?orden=recientes">Ver todos</a></span></h2><div class="row-scroll" id="recAlbums">${newAlbums.map(a => albumCard(a, [a.artists.join(', '), ago(a.added)].filter(Boolean).join(' · ')).replace('<div class="card"', `<div class="card" data-alid="${esc(a.id)}"`)).join('')}</div>` : ''}
+    ${newAlbums.length ? `<h2>Álbumes más recientes <a href="#/albumes?orden=salida">Ver todos</a></h2><div class="row-scroll" id="recAlbums">${newAlbums.map(a => albumCard(a, [a.artists.join(', '), relExact(a) ? fmtDate(albumRelease(a)) : a.year].filter(Boolean).join(' · '))).join('')}</div>` : ''}
     ${pls.length ? `<h2>Tus playlists <a href="#/playlists">Ver todas</a></h2><div class="row-scroll">${pls.map(playlistCard).join('')}</div>` : ''}
     ${topArtists.length ? `<h2>Tus artistas <a href="#/artistas">Ver todos</a></h2><div class="row-scroll">${topArtists.map(artistCard).join('')}</div>` : ''}`;
 };
@@ -2046,10 +2046,10 @@ function jumpLetter(l, instant) {
 V.albumes = (q) => {
   const sort = q.get('orden') || 'titulo';
   let arr = [...L.albums.values()];
-  const by = { artista: (a, b) => a.artists[0].localeCompare(b.artists[0], 'es') || (a.year || '').localeCompare(b.year || ''), titulo: (a, b) => a.title.localeCompare(b.title, 'es'), anio: (a, b) => (b.year || '').localeCompare(a.year || ''), recientes: (a, b) => b.added - a.added };
+  const by = { artista: (a, b) => a.artists[0].localeCompare(b.artists[0], 'es') || (a.year || '').localeCompare(b.year || ''), titulo: (a, b) => a.title.localeCompare(b.title, 'es'), anio: (a, b) => (b.year || '').localeCompare(a.year || ''), recientes: (a, b) => b.added - a.added, salida: (a, b) => (albumRelease(b) || '').localeCompare(albumRelease(a) || '') };
   arr.sort(by[sort] || by.titulo);
-  return `<h1 class="big">Álbumes</h1><div class="meta" style="margin:-4px 0 14px">${plural(arr.length, 'álbum', 'álbumes')}</div><div class="chips">${[['titulo', 'A-Z'], ['artista', 'Artista'], ['anio', 'Año'], ['recientes', 'Añadidos']].map(([k, l]) => `<a class="chip ${k === sort ? 'on' : ''}" href="#/albumes?orden=${k}">${l}</a>`).join('')}</div>
-    ${arr.length ? `<div class="grid">${(() => { const seen = new Set(); return arr.map(a => { const l = letterOf(a.title); const first = sort === 'titulo' && !seen.has(l) && seen.add(l); return first ? albumCard(a).replace('<div class="card"', `<div class="card" data-letter="${l}"`) : albumCard(a); }).join(''); })()}</div>${azIndex(arr, a => a.title, '#/albumes')}` : '<div class="empty">Aún no hay álbumes. Sube tu carpeta <b>Albumes</b> desde Biblioteca.</div>'}`;
+  return `<h1 class="big">Álbumes</h1><div class="meta" style="margin:-4px 0 14px">${plural(arr.length, 'álbum', 'álbumes')}</div><div class="chips">${[['titulo', 'A-Z'], ['artista', 'Artista'], ['salida', 'Fecha de salida'], ['recientes', 'Añadidos']].map(([k, l]) => `<a class="chip ${k === sort ? 'on' : ''}" href="#/albumes?orden=${k}">${l}</a>`).join('')}</div>
+    ${arr.length ? `<div class="grid">${(() => { const seen = new Set(); return arr.map(a => { const l = letterOf(a.title); const first = sort === 'titulo' && !seen.has(l) && seen.add(l); const sub = sort === 'salida' ? [a.artists.join(', '), relExact(a) ? fmtDate(albumRelease(a)) : a.year].filter(Boolean).join(' · ') : undefined; return first ? albumCard(a, sub).replace('<div class="card"', `<div class="card" data-letter="${l}"`) : albumCard(a, sub); }).join(''); })()}</div>${azIndex(arr, a => a.title, '#/albumes')}` : '<div class="empty">Aún no hay álbumes. Sube tu carpeta <b>Albumes</b> desde Biblioteca.</div>'}`;
 };
 V.playlists = () => {
   const all = [...L.playlists.values()].sort((a, b) => a.title.localeCompare(b.title, 'es'));
@@ -3971,8 +3971,12 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     for (const [id, v] of Object.entries(S.addedMap || {})) if (!(added[id] <= v)) { added[id] = v; addedNew = true; }
     for (const [id, v] of Object.entries(remote?.added || {})) if (!(S.addedMap?.[id] <= v)) { S.addedMap = { ...(S.addedMap || {}), [id]: v }; addedGot = true; }
     if (addedGot) DB.put('kv', 'addedMap', S.addedMap).catch(() => {});
-    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess, added };
-    const needWrite = !remote || durNew || loudNew || sessNew || addedNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
+    const rel = { ...(remote?.rel || {}) }; let relNew = false, relGot = false;
+    for (const [id, v] of Object.entries(S.relDate || {})) if (rel[id] !== v) { rel[id] = v; relNew = true; }
+    for (const [id, v] of Object.entries(remote?.rel || {})) if (!S.relDate[id]) { S.relDate = { ...S.relDate, [id]: v }; relGot = true; }
+    if (relGot) DB.put('kv', 'relDate', S.relDate).catch(() => {});
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess, added, rel };
+    const needWrite = !remote || durNew || loudNew || sessNew || addedNew || relNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {
       if (await syncCanWrite()) { if (txt) await backupSync(rel, txt, remote).catch(e => console.warn('Copia', e)); await syncWrite(rel, JSON.stringify(data)); wrote = true; }
@@ -3985,7 +3989,7 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     S.syncPlays = noPerm ? { ...(remote.plays || {}) } : { ...plays };
     S.syncInfo = { at: now, rel, err: noPerm ? 'perm' : null, wrote };
     for (const k of ['history', 'plays', 'syncSeen', 'syncPlays', 'syncInfo']) DB.put('kv', k, S[k]).catch(() => {});
-    if (changedLocal || histChanged || playsChanged || durGot || addedGot) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
+    if (changedLocal || histChanged || playsChanged || durGot || addedGot || relGot) { await loadLibrary(); route.keepScroll = true; route(); renderPlayer(); }
     if (!noPerm) writeTrackList(rel).catch(() => {});
     renderHandoff();
     if (manual) toast(noPerm ? 'Leído, pero falta permiso para guardar en la carpeta' : 'Sincronizado');
@@ -4509,6 +4513,48 @@ V.titulos = () => {
         <div class="ar-btns"><button class="btn" data-act="titApply">Aplicar</button><button class="btn ghost" data-act="titIgnore">Ignorar</button></div></div>`; }).join('')}</div>`
       : `<div class="empty">Todos los títulos están limpios.</div>`}`;
 };
+
+/* =========================================================
+   FECHA DE SALIDA de cada álbum: de la etiqueta si trae fecha completa; si no, de Deezer.
+   Se guarda y se comparte entre dispositivos (Music-datos.json → rel).
+   ========================================================= */
+function albumRelease(a) {
+  if (S.relDate[a.id]) return S.relDate[a.id];
+  let best = ''; for (const id of a.tracks) { const d = L.tracks.get(id)?.date; if (d && d.length > best.length) best = d; }
+  if (best.length >= 7) return best.length === 7 ? best + '-01' : best;
+  return a.year ? a.year + '-01-01' : '';
+}
+const relExact = a => !!S.relDate[a.id] || a.tracks.some(id => (L.tracks.get(id)?.date || '').length >= 10);
+async function deezerAlbumDate(a) {
+  const artist = a.artists[0] === 'Artista desconocido' ? '' : a.artists[0];
+  // 1) si ya tenemos la discografía del artista (Novedades), sin llamadas extra
+  const ar = L.artists.get(norm(artist)); const cached = ar && S.dzAlb[ar.id]?.list;
+  const t = cleanTitle(a.title);
+  if (cached) { const m = cached.find(r => cleanTitle(r.title) === t && r.date); if (m) return m.date; }
+  // 2) búsqueda del álbum en Deezer
+  const d = await jsonp('https://api.deezer.com/search/album?output=jsonp&limit=10&q=' + enc((artist ? artist + ' ' : '') + a.title));
+  const c = (d.data || []).find(x => albumMatch({ title: x.title, artist: x.artist?.name || '' }, a.title, artist) >= 0.8);
+  if (!c) return '';
+  const full = await jsonp('https://api.deezer.com/album/' + c.id + '?output=jsonp');
+  return full.release_date || '';
+}
+let relRun = false;
+async function fillReleaseDates() {
+  if (relRun) return; relRun = true;
+  try {
+    const miss = S.relMiss || {}; const ago = Date.now() - 7 * 864e5;
+    const todo = [...L.albums.values()].filter(a => !relExact(a) && !(miss[a.id] > ago)).sort((x, y) => (y.year || '').localeCompare(x.year || ''));
+    let got = 0;
+    for (const a of todo) {
+      try { const d = await deezerAlbumDate(a); if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== '0000-00-00') { S.relDate[a.id] = d; got++; } else miss[a.id] = Date.now(); }
+      catch { break; } // sin conexión con Deezer: se sigue otro día
+      if (got && got % 20 === 0) { S.relDate = { ...S.relDate }; save('relDate'); if (/^#?\/?(inicio)?$/.test(location.hash.replace('#/', ''))) { route.keepScroll = true; route(); } }
+      await sleep(250);
+    }
+    S.relMiss = miss; save('relMiss');
+    if (got) { S.relDate = { ...S.relDate }; save('relDate'); syncSoon(); if (/^#\/(inicio|albumes)|^#?\/?$/.test(location.hash)) { route.keepScroll = true; route(); } }
+  } finally { relRun = false; }
+}
 
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }

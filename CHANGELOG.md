@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.24.0
+- Inicio: «Álbumes más recientes» se ordena por la fecha de salida del álbum (no por cuándo lo añadiste) y muestra esa fecha.
+- La fecha de salida sale de la etiqueta si trae la fecha completa y, si no, de Deezer, en segundo plano. Se comparte entre el PC y el móvil.
+- Pestaña Álbumes: nuevo orden «Fecha de salida».
+
 ## v2.23.5
 - Búsqueda: si la misma canción está en el álbum y en varias playlists, sale una sola vez (la del álbum). Las versiones con distinta duración (extendidas, remixes…) se siguen mostrando por separado.
 - Escuchado recientemente: un álbum solo aparece si has escuchado al menos 3 de sus canciones en las últimas dos semanas (o todas, si tiene menos de 3).
