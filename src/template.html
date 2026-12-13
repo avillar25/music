@@ -852,7 +852,7 @@ const DB = {
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
 const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, relDate: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
-async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); }
+async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); S.shuffle = false; /* el aleatorio no se recuerda: cada vez empieza en orden */ }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
 
@@ -1481,7 +1481,10 @@ function shuffled(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0
 
 async function playList(ids, start = 0, opts = {}) {
   ids = ids.filter(id => L.tracks.has(id)); if (!ids.length) return;
+  // Al empezar otra lista, va en orden salvo que la pongas con el botón de aleatorio
+  const newCtx = (opts.ctx || null) !== P.ctx;
   if (opts.shuffle != null) { S.shuffle = opts.shuffle; save('shuffle'); }
+  else if (newCtx && S.shuffle) { S.shuffle = false; save('shuffle'); }
   P.base = ids.slice(); P.ctx = opts.ctx || null;
   if (S.shuffle) { const first = opts.shuffle && start === 0 && !opts.exact ? ids[Math.random() * ids.length | 0] : ids[start]; P.list = [first, ...shuffled(ids.filter(x => x !== first))]; P.pos = 0; }
   else { P.list = ids.slice(); P.pos = start; }

@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.24.1
+- Aleatorio: ya no se queda puesto. Al abrir la app vuelve a estar en orden, y al poner otro álbum, playlist o artista con el botón de reproducir suena en orden; solo va en aleatorio si pulsas el botón de aleatorio.
+
 ## v2.24.0
 - Inicio: «Álbumes más recientes» se ordena por la fecha de salida del álbum (no por cuándo lo añadiste) y muestra esa fecha.
 - La fecha de salida sale de la etiqueta si trae la fecha completa y, si no, de Deezer, en segundo plano. Se comparte entre el PC y el móvil.
