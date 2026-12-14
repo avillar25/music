@@ -164,8 +164,8 @@ body.q-open .az{right:350px}
 
 /* ---------- track list ---------- */
 .tl{margin-top:4px}
-.tl-head,.tr{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,.7fr) 40px 54px 34px;align-items:center;gap:12px;padding:0 12px}
-.tl.noalbum .tl-head,.tl.noalbum .tr{grid-template-columns:34px minmax(0,1fr) 40px 54px 34px}
+.tl-head,.tr{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,.7fr) 64px 54px 34px;align-items:center;gap:12px;padding:0 12px}
+.tl.noalbum .tl-head,.tl.noalbum .tr{grid-template-columns:34px minmax(0,1fr) 64px 54px 34px}
 .tl.noalbum .c-album{display:none}
 .disc-h{display:flex;align-items:center;gap:10px;padding:14px 12px 6px;color:var(--mute);font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.6px}
 .disc-h .ic{width:16px;height:16px}
@@ -186,8 +186,11 @@ body.q-open .az{right:350px}
 .tr .sub a:hover,.tr .c-album a:hover{color:var(--text);text-decoration:underline}
 .tr .c-album{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr .dur{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
-.tr .like{opacity:0;color:var(--mute)}
-.tr:hover .like,.tr .like.on{opacity:1}
+.tr .like,.tr .super{opacity:0;color:var(--mute)}
+.likes2{display:flex;align-items:center;justify-content:flex-end}
+.tr .likes2 .iconbtn{width:30px;min-width:30px}
+.super.on{color:#ffb627!important;filter:drop-shadow(0 0 5px #ffb62788)}
+.tr:hover .like,.tr .like.on,.tr:hover .super,.tr .super.on{opacity:1}
 .like.on{color:var(--acc)!important}
 .tr .more{color:var(--mute);opacity:0}
 .tr:hover .more{opacity:1}
@@ -422,7 +425,9 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   .tr .n,.tr .c-album{display:none}
   .tr .dur{font-size:12.5px;padding-left:2px}
   .tr .like,.tr .more{opacity:1}
-  .tr .like:not(.on){display:none}
+  .tr .like:not(.on),.tr .super:not(.on){display:none}
+  .tr .super.on{opacity:1}
+  #pNow .super.hide-m{display:none}
   .tr.has-num .n{display:block}
   .tr.has-num,.tl.noalbum .tr.has-num{grid-template-columns:26px minmax(0,1fr) auto auto auto;gap:6px}
   .top-res{grid-template-columns:1fr}
@@ -750,6 +755,8 @@ const I = {
   playlist:'<path d="M3 5h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm15-5v7.3a3 3 0 1 0 2 2.7V12h2v-2z"/>',
   artist:'<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9m0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5"/>',
   heart:'<path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21"/>',
+  star:'<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/>',
+  starO:'<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8zm0 4.7-1.6 3.4-3.7.4 2.7 2.6-.7 3.7 3.3-1.8 3.3 1.8-.7-3.7 2.7-2.6-3.7-.4z" fill-rule="evenodd"/>',
   heartO:'<path d="M16.7 4.5c-2 0-3.6 1.1-4.7 2.6-1.1-1.5-2.7-2.6-4.7-2.6C3.6 4.5 1.4 8.3 2.4 11.7 4.5 16.4 12 21 12 21s7.5-4.6 9.6-9.3c1-3.4-1.2-7.2-4.9-7.2m3.1 6.6C18.4 14.3 13.9 17.6 12 18.8c-1.9-1.2-6.4-4.5-7.8-7.7-.6-2.3.8-4.6 3.1-4.6 1.6 0 2.8 1 3.9 2.6l.8 1.2.8-1.2c1.1-1.6 2.3-2.6 3.9-2.6 2.3 0 3.7 2.3 3.1 4.6"/>',
   lib:'<path d="M4 3h2v18H4zm4 0h2v18H8zm4.3.6 1.9-.6 5.6 17.4-1.9.6z"/>',
   play:'<path d="M7 4.5v15l13-7.5z"/>',
@@ -851,7 +858,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, relDate: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], supers: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, relDate: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); S.shuffle = false; /* el aleatorio no se recuerda: cada vez empieza en orden */ }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1676,7 +1683,7 @@ function renderPlayer() {
   const t = L.tracks.get(P.cur);
   document.body.classList.toggle('empty-player', !t);
   if (t) {
-    $('#pNow').innerHTML = `${artHTML(t.cover, t.album || t.title, '', 'note')}<div class="tt"><div class="ttl">${esc(t.title)}</div><div class="sub">${artistLinks(t.artists)}</div></div><button class="iconbtn like ${isLiked(t.id) ? 'on' : ''}" data-like="${esc(t.id)}" title="Me gusta">${ic(isLiked(t.id) ? 'heart' : 'heartO')}</button>`;
+    $('#pNow').innerHTML = `${artHTML(t.cover, t.album || t.title, '', 'note')}<div class="tt"><div class="ttl">${esc(t.title)}</div><div class="sub">${artistLinks(t.artists)}</div></div>${superBtn(t.id, 'hide-m')}<button class="iconbtn like ${isLiked(t.id) ? 'on' : ''}" data-like="${esc(t.id)}" title="Me gusta">${ic(isLiked(t.id) ? 'heart' : 'heartO')}</button>`;
     $('#pNow .art').dataset.act = 'openNP';
     hydrateArt($('#pNow'));
   }
@@ -1779,7 +1786,7 @@ function renderNP() {
     <div class="nptop"><button class="iconbtn" data-act="closeNP">${ic('down')}</button><span>${P.ctx ? esc(ctxLabel(P.ctx)) : 'Reproduciendo'}</span><span style="display:flex"><button class="iconbtn" data-menu="${esc(t.id)}">${ic('more')}</button><button class="iconbtn" data-act="closePlayer" title="Cerrar reproductor">${ic('close')}</button></span></div>
     ${artHTML(t.cover, t.album || t.title, 'npart', 'note')}
     <div class="row"><div style="min-width:0"><div class="ttl">${esc(t.title)}</div><div class="sub">${artistLinks(t.artists)}</div></div>
-      <button class="iconbtn like ${isLiked(t.id) ? 'on' : ''}" data-like="${esc(t.id)}">${ic(isLiked(t.id) ? 'heart' : 'heartO')}</button></div>
+      <span style="display:flex">${superBtn(t.id)}<button class="iconbtn like ${isLiked(t.id) ? 'on' : ''}" data-like="${esc(t.id)}">${ic(isLiked(t.id) ? 'heart' : 'heartO')}</button></span></div>
     <div class="seek"><span id="npCur">0:00</span><input type="range" id="npSeek" min="0" max="1000" value="0"><span id="npDur">0:00</span></div>
     <div class="ctrls">
       <button class="iconbtn ${S.shuffle ? 'on' : ''}" data-act="shuffle">${ic('shuffle')}</button>
@@ -1805,6 +1812,7 @@ function ctxLabel(ctx) {
   if (k === 'stats') return 'Tu top';
   if (k === 'artist') return L.artists.get(id)?.name || 'Artista';
   if (k === 'likes') return 'Me gusta';
+  if (k === 'supers') return 'Superlikes';
   return 'Tu música';
 }
 function bindSeek(el) {
@@ -1822,8 +1830,24 @@ function toggleLike(id) {
   save('likes');
   document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('on', isLiked(id)); b.innerHTML = ic(isLiked(id) ? 'heart' : 'heartO'); });
   toast(isLiked(id) ? 'Añadida a Me gusta' : 'Quitada de Me gusta');
+  if (!isLiked(id) && isSuper(id)) { S.supers = S.supers.filter(x => x !== id); save('supers'); paintSuper(id); }
   autoLikesSoon();
   if (/[?&]mg=1/.test(location.hash) || /^#\/(album|playlist|artista)\/|^#\/(albumes|inicio)/.test(location.hash)) { route.keepScroll = true; route(); }
+}
+
+/* Superlike: tus canciones favoritas de verdad. Un superlike también es Me gusta. */
+const isSuper = id => S.supers.includes(id);
+const superBtn = (id, cls = '') => `<button class="iconbtn super ${cls} ${isSuper(id) ? 'on' : ''}" data-super="${esc(id)}" title="Superlike">${ic(isSuper(id) ? 'star' : 'starO')}</button>`;
+function paintSuper(id) { document.querySelectorAll(`[data-super="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle('on', isSuper(id)); b.innerHTML = ic(isSuper(id) ? 'star' : 'starO'); }); }
+function toggleSuper(id) {
+  if (isSuper(id)) { S.supers = S.supers.filter(x => x !== id); toast('Quitada de Superlikes'); }
+  else {
+    S.supers = [id, ...S.supers];
+    if (!isLiked(id)) { S.likes = [id, ...S.likes]; save('likes'); document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach(b => { b.classList.add('on'); b.innerHTML = ic('heart'); }); autoLikesSoon(); }
+    toast('Añadida a Superlikes');
+  }
+  save('supers'); paintSuper(id);
+  if (/^#\/superlikes/.test(location.hash)) { route.keepScroll = true; route(); }
 }
 
 /* =========================================================
@@ -1846,7 +1870,7 @@ function trackList(ids, { ctx, num = 'index', album = true, cover = true, discs 
       <div class="n"><span>${n}</span>${ic('play', 'ic pi')}</div>
       <div class="main">${cover ? artHTML(t.cover, t.album || t.title) : ''}<div class="tt"><div class="ttl">${S.offline[t.src || t.path] && canDownload() ? `<span class="dlmark" title="Descargada">${ic('download')}</span>` : ''}${esc(t.title)}</div><div class="sub">${artistLinks(t.artists)}</div></div></div>
       <div class="c-album">${alb}</div>
-      <button class="iconbtn like ${isLiked(id) ? 'on' : ''}" data-like="${esc(id)}" title="Me gusta">${ic(isLiked(id) ? 'heart' : 'heartO')}</button>
+      <span class="likes2">${superBtn(id)}<button class="iconbtn like ${isLiked(id) ? 'on' : ''}" data-like="${esc(id)}" title="Me gusta">${ic(isLiked(id) ? 'heart' : 'heartO')}</button></span>
       <div class="dur">${fmt(t.duration)}</div>
       <button class="iconbtn more" data-menu="${esc(id)}" title="Más">${ic('more')}</button>
     </div>`;
@@ -1907,6 +1931,7 @@ function ctxIds(ctx) {
   if (k === 'folder') return L.folders.has(id) ? folderTracks(L.folders.get(id)) : [];
   if (k === 'artist') return artistSongs(L.artists.get(id));
   if (k === 'likes') return S.likes.filter(x => L.tracks.has(x));
+  if (k === 'supers') return S.supers.filter(x => L.tracks.has(x));
   if (k === 'recent-songs') return recentSongs();
   if (k === 'all') return sortTracks([...L.tracks.keys()]);
   if (k === 'stats') { const p = new URLSearchParams(location.hash.split('?')[1] || '').get('p') || 'mes'; return computeStats(p).songs.map(x => x[0]); }
@@ -2066,6 +2091,7 @@ V.playlists = () => {
       <div class="card" data-act="newPl"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></div><b>Nueva playlist</b><small>Créala y añade canciones</small></div>
       <div class="card" data-act="newFolder"><div class="art ph" style="--c1:#3a3a44;--c2:#1d1d22"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h7l2 2h9v12H3zm8 4v3H8v2h3v3h2v-3h3v-2h-3V9z"/></svg></div><b>Nueva carpeta</b><small>Para ordenar tus playlists</small></div>
       <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${plural(liked.length, 'canción', 'canciones')}</small></div>
+      <div class="card" data-go="#/superlikes">${SUPER_ART}<b>Superlikes</b><small>${plural(S.supers.filter(x => L.tracks.has(x)).length, 'canción', 'canciones')}</small></div>
       ${myTopFolders.map(folderCard).join('')}${myTopPl.map(playlistCard).join('')}</div>
     ${folder.length || topFolders.length ? `<h2>De tu carpeta Playlists</h2><div class="grid">${topFolders.map(folderCard).join('')}${folder.map(playlistCard).join('')}</div>` : ''}`;
 };
@@ -2140,6 +2166,13 @@ V.megusta = () => {
   return `<div class="hero"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><div class="txt"><div class="kicker">Playlist</div><h1 class="big">Me gusta</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')}</div></div></div>
     ${ids.length ? actionsBar('likes', dlButton('likes')) + autoLikesPanel() + trackList(ids, { ctx: 'likes' }) : '<div class="empty">Pulsa el corazón en cualquier canción para guardarla aquí.</div>'}`;
 };
+const SUPER_ART = `<div class="art ph" style="--c1:#ffb627;--c2:#c2185b">${ic('star')}</div>`;
+V.superlikes = () => {
+  const ids = S.supers.filter(x => L.tracks.has(x));
+  $('#heroBg').style.setProperty('--hero', '#8a4a12');
+  return `<div class="hero">${SUPER_ART}<div class="txt"><div class="kicker">Playlist</div><h1 class="big">Superlikes</h1><div class="meta">${plural(ids.length, 'canción', 'canciones')} · se llena sola con las que marcas con ★</div></div></div>
+    ${ids.length ? actionsBar('supers', dlButton('supers')) + trackList(ids, { ctx: 'supers' }) : '<div class="empty">Pulsa la estrella ★ junto al corazón de cualquier canción para guardarla aquí. También se añade a Me gusta.</div>'}`;
+};
 /* =========================================================
    Estadísticas (tipo Wrapped)
    ========================================================= */
@@ -2210,6 +2243,7 @@ function searchResults() {
       <div class="card" data-go="#/playlists"><div class="art ph" style="--c1:#1e3264;--c2:#0b1530">${ic('playlist')}</div><b>Playlists</b><small>${L.playlists.size}</small></div>
       <div class="card" data-go="#/artistas"><div class="art ph" style="--c1:#8d67ab;--c2:#3b2152">${ic('artist')}</div><b>Artistas</b><small>${L.artists.size}</small></div>
       <div class="card" data-go="#/megusta"><div class="art ph" style="--c1:var(--acc);--c2:#5b1fa8">${ic('heart')}</div><b>Me gusta</b><small>${S.likes.length}</small></div>
+      <div class="card" data-go="#/superlikes">${SUPER_ART}<b>Superlikes</b><small>${S.supers.length}</small></div>
       <div class="card" data-go="#/estadisticas"><div class="art ph" style="--c1:#1db98a;--c2:#0b3d30">${ic('chart')}</div><b>Tus estadísticas</b><small>Lo que más escuchas</small></div></div>
       ${(() => { const gl = genreList().slice(0, 30); return gl.length ? `<h2>Radios por género</h2><div class="chips">${gl.map(g => `<button class="chip radiochip" data-genre="${esc(g.name)}">${ic('radio')}${esc(g.name)} <span class="muted">${g.n}</span></button>`).join('')}</div>` : ''; })()}`;
   }
@@ -2383,7 +2417,7 @@ function notFound() { return '<div class="empty">No encuentro esto. Puede que lo
 /* =========================================================
    Navegación
    ========================================================= */
-const NAV = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['megusta', 'Me gusta', 'heart'], ['estadisticas', 'Estadísticas', 'chart'], ['biblioteca', 'Biblioteca', 'lib'], ['ajustes', 'Ajustes', 'gear']];
+const NAV = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['megusta', 'Me gusta', 'heart'], ['superlikes', 'Superlikes', 'star'], ['estadisticas', 'Estadísticas', 'chart'], ['biblioteca', 'Biblioteca', 'lib'], ['ajustes', 'Ajustes', 'gear']];
 const TABS = [['inicio', 'Inicio', 'home'], ['buscar', 'Buscar', 'search'], ['albumes', 'Álbumes', 'album'], ['playlists', 'Playlists', 'playlist'], ['artistas', 'Artistas', 'artist'], ['biblioteca', 'Biblioteca', 'lib']];
 function renderNav(cur) {
   const sec = { album: 'albumes', playlist: 'playlists', carpeta: 'playlists', artista: 'artistas' }[cur] || cur;
@@ -2397,7 +2431,7 @@ function route() {
   const [path, qs] = h.split('?'); const [name, ...rest] = path.split('/');
   const fn = V[name] || V.inicio; const q = new URLSearchParams(qs || '');
   lists.clear();
-  if (!['album', 'playlist', 'carpeta', 'artista', 'megusta'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
+  if (!['album', 'playlist', 'carpeta', 'artista', 'megusta', 'superlikes'].includes(name)) $('#heroBg').style.setProperty('--hero', heroDef());
   $('#view').innerHTML = fn(q, dec(rest.join('/')));
   renderNav(V[name] ? name : 'inicio'); hydrateArt($('#view')); bindView(); if (name === 'comparar') runCompare();
   if (name === 'biblioteca') backupsPanel();
@@ -2423,17 +2457,18 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', async e => {
   // Móvil: tocar cualquier parte de la barra del reproductor (salvo sus botones) lo abre en grande
-  if (e.target.closest('#player') && !e.target.closest('button,input,[data-like]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
+  if (e.target.closest('#player') && !e.target.closest('button,input,[data-like],[data-super]') && matchMedia('(max-width:860px)').matches) { e.preventDefault(); e.stopPropagation(); openNP(); return; }
   const bk = e.target.closest('[data-bkrestore],[data-bkall]'); if (bk) { e.preventDefault(); if (!bk.classList.contains('armed')) { bk.classList.add('armed'); bk.textContent = '¿Seguro? Pulsa otra vez'; return; } bk.disabled = true; return restoreBackups(bk.dataset.bkrestore ? [bk.dataset.bkrestore] : await listBackups()); }
   const rx = e.target.closest('[data-notnewal]'); if (rx) { e.preventDefault(); e.stopPropagation(); const a = L.albums.get(rx.dataset.notnewal); if (a) markNotNew(a.tracks, '«' + a.title + '» quitado de recién agregados'); return; }
   const nn = e.target.closest('[data-notnew]'); if (nn) { e.preventDefault(); return markNotNew(nn.dataset.notnew.split('\n')); }
   const qr = e.target.closest('[data-qrm]'); if (qr) { e.preventDefault(); e.stopPropagation(); const i = +qr.dataset.qrm; if (i > P.pos) { P.list.splice(i, 1); saveSession(); renderQueue(); } return; }
   const qa = e.target.closest('[data-qnext],[data-qadd]'); if (qa) { e.preventDefault(); const c = qa.dataset.qnext || qa.dataset.qadd; const ids = ctxIds(c); (qa.dataset.qnext ? playNextMany : addQueueMany)(ids, ctxLabel(c)); return; }
-  const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
+  const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-super],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
+  if (el.dataset.super) return toggleSuper(el.dataset.super);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
   if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); route.keepScroll = true; route(); renderPlayer(); toast('Estilo: ' + THEMES[curTheme()].name); return; }
   if (el.dataset.dl) return toggleDownload(el.dataset.dl, el);
@@ -2544,7 +2579,7 @@ document.addEventListener('click', async e => {
     await store.clear(); await DB.clear('tracks'); await DB.clear('covers'); await DB.clear('kv');
     await DB.put('kv', 'source', S.source); if (S.devicePath) await DB.put('kv', 'devicePath', S.devicePath);
     if (STORES.folder.root) await DB.put('kv', 'folderHandle', STORES.folder.root);
-    Object.assign(S, { likes: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, session: null, myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, myFolders: [], related: {}, dz: {}, bio: {}, history: [] });
+    Object.assign(S, { likes: [], supers: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, session: null, myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, myFolders: [], related: {}, dz: {}, bio: {}, history: [] });
     coverURL.clear(); colorCache.clear(); await loadLibrary(); renderPlayer(); toast('Biblioteca vaciada'); location.hash = '#/inicio'; route();
     if (store.list) syncSource();
   }
@@ -2571,10 +2606,11 @@ function openMenu(id, anchor) {
     ${inMine ? `<button data-m="rmpl">${ic('close')}Quitar de esta playlist</button>` : ''}
     ${recentSongs().slice(0, 200).includes(id) ? `<button data-m="notnew">${ic('close')}Quitar de recién agregadas</button>` : ''}
     <button data-m="like">${ic(isLiked(id) ? 'heart' : 'heartO')}${isLiked(id) ? 'Quitar de Me gusta' : 'Añadir a Me gusta'}</button>
+    <button data-m="super">${ic(isSuper(id) ? 'star' : 'starO')}${isSuper(id) ? 'Quitar el superlike' : 'Superlike'}</button>
     ${t.artists.map(n => `<a href="#/artista/${enc(norm(n))}">${ic('artist')}Ir a ${esc(n)}</a>`).join('')}
     ${L.albums.has(t.albumKey) ? `<a href="#/album/${enc(t.albumKey)}">${ic('album')}Ir al álbum</a>` : ''}
     ${t.section === 'playlist' ? `<a href="#/playlist/${enc('pl:' + norm(t.group))}">${ic('playlist')}Ir a la playlist</a>` : ''}`;
-  m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; ev.stopPropagation(); closeMenu(); if (b.dataset.m === 'notnew') return markNotNew([id]); if (b.dataset.m === 'next') playNext(id); if (b.dataset.m === 'queue') addQueue(id); if (b.dataset.m === 'like') toggleLike(id); if (b.dataset.m === 'addpl') openAddToPl(id); if (b.dataset.m === 'edit') openEdit([id]); if (b.dataset.m === 'reread') rereadTracks([id]); if (b.dataset.m === 'rmpl') { const mp = S.myPl.find(x => x.id === inMine); mp.tracks = mp.tracks.filter(x => x !== id); save('myPl'); refreshLib(); toast('Quitada de «' + mp.title + '»'); } };
+  m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; ev.stopPropagation(); closeMenu(); if (b.dataset.m === 'notnew') return markNotNew([id]); if (b.dataset.m === 'next') playNext(id); if (b.dataset.m === 'queue') addQueue(id); if (b.dataset.m === 'like') toggleLike(id); if (b.dataset.m === 'super') toggleSuper(id); if (b.dataset.m === 'addpl') openAddToPl(id); if (b.dataset.m === 'edit') openEdit([id]); if (b.dataset.m === 'reread') rereadTracks([id]); if (b.dataset.m === 'rmpl') { const mp = S.myPl.find(x => x.id === inMine); mp.tracks = mp.tracks.filter(x => x !== id); save('myPl'); refreshLib(); toast('Quitada de «' + mp.title + '»'); } };
   m.classList.add('open'); $('#scrim').classList.add('open');
   const r = anchor.getBoundingClientRect(); const mw = m.offsetWidth, mh = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px';
@@ -3746,7 +3782,7 @@ V.sincaratula = () => {
    si la has cambiado en este dispositivo desde la última vez, gana la tuya; si no, la del archivo.
    ========================================================= */
 const SYNC_FILE = 'Music-datos.json';
-const SYNC_KEYS = ['likes', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWeb', 'artistUrl', 'trackWeb'];
+const SYNC_KEYS = ['likes', 'supers', 'myPl', 'myFolders', 'edits', 'webCovers', 'artistWeb', 'artistUrl', 'trackWeb'];
 let syncTimer = null, syncing = false, syncAgain = false;
 function syncSoon() { if (syncing) { syncAgain = true; return; } clearTimeout(syncTimer); syncTimer = setTimeout(() => cloudSync({ quiet: true }), 8000); }
 const stable = v => v === undefined ? undefined : JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);
@@ -3814,7 +3850,7 @@ async function restoreBackup(rel, bakRel) {
   await syncWrite(rel, JSON.stringify(data));
   const merged = {}, seen = {};
   for (const coll of Object.keys(c)) { merged[coll] = {}; seen[coll] = {}; for (const [k, v] of Object.entries(c[coll])) if (!v.del) { merged[coll][k] = v.v; seen[coll][k] = stable(v.v); } }
-  for (const coll of ['likes', 'pl', 'fol', 'edits', 'img']) merged[coll] ||= {};
+  for (const coll of ['likes', 'sup', 'pl', 'fol', 'edits', 'img']) merged[coll] ||= {};
   syncApply(merged);
   S.history = data.history; S.plays = { ...data.plays }; S.syncSeen = seen; S.syncPlays = { ...data.plays };
   S.syncInfo = { at: now, rel, err: null, wrote: true };
@@ -3879,8 +3915,9 @@ async function syncWrite(rel, text) {
 }
 /* Lo que hay en este dispositivo, cosa por cosa */
 function syncSnapshot() {
-  const c = { likes: {}, pl: {}, fol: {}, edits: {}, img: {} };
+  const c = { likes: {}, sup: {}, pl: {}, fol: {}, edits: {}, img: {} };
   for (const id of S.likes) c.likes[id] = 1;
+  for (const id of S.supers) c.sup[id] = 1;
   for (const p of S.myPl) c.pl[p.id] = p;
   for (const f of S.myFolders) c.fol[f.id] = f;
   for (const [id, e] of Object.entries(S.edits)) c.edits[id] = e;
@@ -3899,6 +3936,8 @@ function syncApply(c) {
   const likeSet = new Set(Object.keys(c.likes));
   const had = new Set(S.likes);
   S.likes = [...Object.keys(c.likes).filter(id => !had.has(id)), ...S.likes.filter(id => likeSet.has(id))];
+  const supSet = new Set(Object.keys(c.sup || {})), hadS = new Set(S.supers);
+  S.supers = [...[...supSet].filter(id => !hadS.has(id)), ...S.supers.filter(id => supSet.has(id))];
   S.myPl = Object.values(c.pl).sort((a, b) => (a.created || 0) - (b.created || 0));
   S.myFolders = Object.values(c.fol);
   S.edits = { ...c.edits };

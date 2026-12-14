@@ -1,5 +1,12 @@
 # Cambios
 
+## v2.25.0
+- Nuevo botón de superlike (★) al lado del corazón, en las canciones y en el reproductor.
+- Nueva playlist «Superlikes» que se llena sola con las canciones marcadas con ★; está en Playlists, en Buscar y en el menú lateral.
+- Un superlike también añade la canción a Me gusta; si le quitas el Me gusta, también pierde el superlike.
+- Opción «Superlike» en el menú «…» de cada canción.
+- Los superlikes se sincronizan entre el PC y el móvil.
+
 ## v2.24.1
 - Aleatorio: ya no se queda puesto. Al abrir la app vuelve a estar en orden, y al poner otro álbum, playlist o artista con el botón de reproducir suena en orden; solo va en aleatorio si pulsas el botón de aleatorio.
 
