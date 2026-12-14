@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.26.0
+- «Me gusta» pasa a llamarse «Like»: la playlist es ahora «Likes».
+- El superlike tiene un icono nuevo de doble corazón con degradado rosa y naranja.
+
 ## v2.25.0
 - Nuevo botón de superlike (★) al lado del corazón, en las canciones y en el reproductor.
 - Nueva playlist «Superlikes» que se llena sola con las canciones marcadas con ★; está en Playlists, en Buscar y en el menú lateral.
