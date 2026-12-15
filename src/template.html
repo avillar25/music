@@ -4015,11 +4015,11 @@ async function cloudSync({ quiet = true, manual = false } = {}) {
     for (const [id, v] of Object.entries(S.addedMap || {})) if (!(added[id] <= v)) { added[id] = v; addedNew = true; }
     for (const [id, v] of Object.entries(remote?.added || {})) if (!(S.addedMap?.[id] <= v)) { S.addedMap = { ...(S.addedMap || {}), [id]: v }; addedGot = true; }
     if (addedGot) DB.put('kv', 'addedMap', S.addedMap).catch(() => {});
-    const rel = { ...(remote?.rel || {}) }; let relNew = false, relGot = false;
-    for (const [id, v] of Object.entries(S.relDate || {})) if (rel[id] !== v) { rel[id] = v; relNew = true; }
+    const relD = { ...(remote?.rel || {}) }; let relNew = false, relGot = false;
+    for (const [id, v] of Object.entries(S.relDate || {})) if (relD[id] !== v) { relD[id] = v; relNew = true; }
     for (const [id, v] of Object.entries(remote?.rel || {})) if (!S.relDate[id]) { S.relDate = { ...S.relDate, [id]: v }; relGot = true; }
     if (relGot) DB.put('kv', 'relDate', S.relDate).catch(() => {});
-    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess, added, rel };
+    const data = { app: 'Music', v: 1, updated: now, c: out, plays, history, dur, loud, sess, added, rel: relD };
     const needWrite = !remote || durNew || loudNew || sessNew || addedNew || relNew || stable(remote.c) !== stable(out) || (remote.history || []).length !== history.length || stable(remote.plays || {}) !== stable(plays);
     let wrote = false, noPerm = false;
     if (needWrite) {

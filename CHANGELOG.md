@@ -1,5 +1,9 @@
 # Cambios
 
+## v2.26.1
+- Arreglado el error «Cannot access 'rel' before initialization», que desde la v2.24.0 impedía sincronizar con Music-datos.json.
+- Lo que cambiaste en cada dispositivo mientras fallaba se junta en la primera sincronización.
+
 ## v2.26.0
 - «Me gusta» pasa a llamarse «Like»: la playlist es ahora «Likes».
 - El superlike tiene un icono nuevo de doble corazón con degradado rosa y naranja.
