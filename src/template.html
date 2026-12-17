@@ -331,6 +331,16 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 #np .ctrls .iconbtn{width:44px;height:44px}
 #np .ctrls .iconbtn .ic{width:26px;height:26px}
 #np h4{margin:18px 0 6px;color:var(--mute);font-size:13px}
+#np .npchips{display:flex;justify-content:center;gap:8px;margin:-6px 0 8px}
+#np .nply{width:100%;aspect-ratio:1;margin:22px 0;border-radius:12px;background:color-mix(in srgb,var(--panel2) 70%,transparent);backdrop-filter:blur(6px);overflow-y:auto;padding:18px 20px 40px;flex:none;position:relative;scrollbar-width:none}
+#np .nply::-webkit-scrollbar{display:none}
+#np .lysync p{margin:0;padding:7px 0;font-size:21px;font-weight:800;line-height:1.25;color:var(--mute);opacity:.55;cursor:pointer;transition:opacity .25s,color .25s,transform .25s;transform-origin:left center}
+#np .lysync p.on{opacity:1;color:var(--text);transform:scale(1.03)}
+#np .lysync p:hover{opacity:.9}
+#np .lyplain{font-size:17px;font-weight:650;line-height:1.55;white-space:normal}
+#np .lysrc{margin-top:18px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
+#np .lymsg{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:var(--mute);font-weight:650}
+@media (max-width:860px){#np .nply{aspect-ratio:auto;height:min(58vh,100vw)}}
 
 /* ---------- menu / toast ---------- */
 #menu{position:fixed;z-index:60;min-width:210px;background:#232329;border-radius:8px;box-shadow:0 16px 40px #000c;padding:4px;display:none}
@@ -759,6 +769,8 @@ const I = {
   heart:'<path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21"/>',
   star:'<defs><mask id="h2m" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21" transform="translate(-.6 4.4) scale(.8)" stroke="#000" stroke-width="3.2"/></mask></defs><g mask="url(#h2m)"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21" transform="translate(10.2 -.6) scale(.58)"/></g><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21" transform="translate(-.6 4.4) scale(.8)"/>',
   starO:'<defs><mask id="h2n" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21" transform="translate(-.6 4.4) scale(.8)" stroke="#000" stroke-width="3.2"/></mask></defs><g fill="none" stroke="currentColor"><g mask="url(#h2n)"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21" transform="translate(10.2 -.6) scale(.58)" stroke-width="3"/></g><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2 0 3.6 1.1 5.3 3 1.7-1.9 3.3-3 5.3-3 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21" transform="translate(-.6 4.4) scale(.8)" stroke-width="2.2"/></g>',
+  mic:'<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/>',
+  refresh:'<path d="M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z"/>',
   heartO:'<path d="M16.7 4.5c-2 0-3.6 1.1-4.7 2.6-1.1-1.5-2.7-2.6-4.7-2.6C3.6 4.5 1.4 8.3 2.4 11.7 4.5 16.4 12 21 12 21s7.5-4.6 9.6-9.3c1-3.4-1.2-7.2-4.9-7.2m3.1 6.6C18.4 14.3 13.9 17.6 12 18.8c-1.9-1.2-6.4-4.5-7.8-7.7-.6-2.3.8-4.6 3.1-4.6 1.6 0 2.8 1 3.9 2.6l.8 1.2.8-1.2c1.1-1.6 2.3-2.6 3.9-2.6 2.3 0 3.7 2.3 3.1 4.6"/>',
   lib:'<path d="M4 3h2v18H4zm4 0h2v18H8zm4.3.6 1.9-.6 5.6 17.4-1.9.6z"/>',
   play:'<path d="M7 4.5v15l13-7.5z"/>',
@@ -831,8 +843,8 @@ const DB = {
   db: null,
   open() {
     return new Promise((res, rej) => {
-      const r = indexedDB.open('sonora', 1);
-      r.onupgradeneeded = () => { for (const s of ['files', 'tracks', 'covers', 'kv']) r.result.createObjectStore(s); };
+      const r = indexedDB.open('sonora', 2);
+      r.onupgradeneeded = () => { for (const s of ['files', 'tracks', 'covers', 'kv', 'lyrics']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
       r.onsuccess = () => { this.db = r.result; res(); };
       r.onerror = () => rej(r.error);
     });
@@ -860,7 +872,7 @@ const DB = {
 };
 
 /* Estado guardado (preferencias, me gusta, reproducciones…) */
-const S = { likes: [], supers: [], plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, relDate: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
+const S = { likes: [], supers: [], npLyrics: false, plays: {}, recents: [], dirCovers: {}, artistPics: {}, m3u: {}, imgSig: {}, volume: 1, shuffle: false, repeat: 'off', session: null, source: null, devicePath: '', myPl: [], edits: {}, webCovers: {}, artistWeb: {}, webMiss: {}, writeCoverFile: true, myFolders: [], related: {}, dz: {}, bio: {}, history: [], theme: 'neon', nas: null, offline: {}, artistUrl: {}, trackWeb: {}, trackMiss: {}, artCheck: {}, artIgnore: {}, titIgnore: {}, addedMap: {}, relDate: {}, dzAlb: {}, autoDl: {}, durMiss2: {}, loud: {}, lastPlayAt: 0, syncSeen: null, syncPlays: {}, syncInfo: {} };
 async function loadState() { const kv = await DB.all('kv'); for (const k of Object.keys(S)) if (kv.has(k)) S[k] = kv.get(k); S.shuffle = false; /* el aleatorio no se recuerda: cada vez empieza en orden */ }
 const saveTimers = {};
 function save(k) { clearTimeout(saveTimers[k]); saveTimers[k] = setTimeout(() => DB.put('kv', k, S[k]).catch(() => {}), 250); if (SYNC_KEYS.includes(k)) syncSoon(); }
@@ -1786,7 +1798,7 @@ function renderNP() {
   const t = L.tracks.get(P.cur); if (!t) return;
   $('#npIn').innerHTML = `
     <div class="nptop"><button class="iconbtn" data-act="closeNP">${ic('down')}</button><span>${P.ctx ? esc(ctxLabel(P.ctx)) : 'Reproduciendo'}</span><span style="display:flex"><button class="iconbtn" data-menu="${esc(t.id)}">${ic('more')}</button><button class="iconbtn" data-act="closePlayer" title="Cerrar reproductor">${ic('close')}</button></span></div>
-    ${artHTML(t.cover, t.album || t.title, 'npart', 'note')}
+    ${S.npLyrics ? `<div class="nply" id="npLy"><div class="lymsg">Buscando la letra…</div></div>` : artHTML(t.cover, t.album || t.title, 'npart', 'note')}
     <div class="row"><div style="min-width:0"><div class="ttl">${esc(t.title)}</div><div class="sub">${artistLinks(t.artists)}</div></div>
       <span style="display:flex">${superBtn(t.id)}<button class="iconbtn like ${isLiked(t.id) ? 'on' : ''}" data-like="${esc(t.id)}">${ic(isLiked(t.id) ? 'heart' : 'heartO')}</button></span></div>
     <div class="seek"><span id="npCur">0:00</span><input type="range" id="npSeek" min="0" max="1000" value="0"><span id="npDur">0:00</span></div>
@@ -1797,10 +1809,12 @@ function renderNP() {
       <button class="iconbtn" data-act="next">${ic('next')}</button>
       <button class="iconbtn ${S.repeat !== 'off' ? 'on' : ''}" data-act="repeat">${ic(S.repeat === 'one' ? 'repeat1' : 'repeat')}</button>
     </div>
+    <div class="npchips"><button class="chip ${S.npLyrics ? 'on' : ''}" data-act="npLyrics">${ic('mic')}Letra</button></div>
     <div id="npQueue">${queueHTML()}</div>`;
   hydrateArt($('#npIn'));
   dominant(t.cover).then(c => $('#np').style.setProperty('--hero', c || heroDef()));
   bindSeek($('#npSeek')); renderTime();
+  if (S.npLyrics) showLyrics(t);
 }
 function ctxLabel(ctx) {
   if (ctx.endsWith('|mg')) return ctxLabel(ctx.slice(0, -3)) + ' · Likes';
@@ -1836,6 +1850,112 @@ function toggleLike(id) {
   autoLikesSoon();
   if (/[?&]mg=1/.test(location.hash) || /^#\/(album|playlist|artista)\/|^#\/(albumes|inicio)/.test(location.hash)) { route.keepScroll = true; route(); }
 }
+
+/* =========================================================
+   Letras: 1) dentro del archivo (MP3, M4A, FLAC, Opus/Ogg), 2) un .lrc con el mismo nombre al lado,
+   3) LRCLIB (gratis, con letras sincronizadas). Se guardan en este dispositivo.
+   ========================================================= */
+const LY = { id: null, lines: null, idx: -1 };
+function parseLRC(txt) {
+  const out = []; let off = 0;
+  for (const raw of String(txt || '').split(/\r?\n/)) {
+    const o = raw.match(/^\[offset:\s*([+-]?\d+)\]/i); if (o) { off = +o[1] / 1000; continue; }
+    const ts = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)]; if (!ts.length) continue;
+    const text = raw.replace(/\[[^\]]*\]/g, '').replace(/<\d+:\d+(?:\.\d+)?>/g, '').trim();
+    for (const m of ts) out.push({ t: Math.max(0, +m[1] * 60 + parseFloat(m[2].replace(':', '.')) - off), text });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+const lyFrom = txt => { txt = String(txt || '').trim(); if (!txt) return null; const sy = parseLRC(txt); return sy.length >= 3 ? { synced: sy } : { plain: txt.replace(/\[[^\]]*\]/g, '').trim() }; };
+async function lyricsFromFile(t) {
+  const rel = t.src || t.path; if (!rel) return null;
+  let blob = null;
+  try {
+    if (store?.id === 'folder') blob = await STORES.folder.file(rel);
+    else if (store?.id === 'nas') blob = await tagBlockVia((a, b) => STORES.nas.range(rel, a, b), t.size || 0);
+    else if (store?.id === 'local') blob = await DB.get('files', t.path || rel);
+  } catch {}
+  if (blob) {
+    if (/\.(flac|ogg|oga|opus)$/i.test(rel)) {
+      const vc = /\.flac$/i.test(rel) ? await flacComments(blob) : await oggComments(blob);
+      const v = vc && (vc.SYNCEDLYRICS || vc.LYRICS || vc.UNSYNCEDLYRICS || vc['UNSYNCED LYRICS']); if (v) return lyFrom(v);
+    } else if (window.jsmediatags) {
+      const g = await new Promise(res => { try { jsmediatags.read(blob, { onSuccess: r => res(r.tags || {}), onError: () => res({}) }); } catch { res({}); } });
+      let v = g.lyrics; if (v && typeof v === 'object') v = v.lyrics ?? v.data?.lyrics ?? v.data;
+      if (!v) v = g.USLT?.data?.lyrics || g['©lyr']?.data;
+      if (!v) for (const f of [].concat(g.TXXX || [])) { const d = f?.data || f; if (d && /^(un)?(synced)?[\s_]*lyrics([-_ ]\w+)?$/i.test(d.user_description || '')) { v = d.data; break; } }
+      if (typeof v === 'string' && v.trim()) return lyFrom(v);
+    }
+  }
+  // .lrc / .txt al lado
+  for (const ext of ['.lrc', '.LRC', '.txt']) {
+    const side = rel.replace(/\.[^./]+$/, ext);
+    try {
+      let txt = '';
+      if (store?.id === 'folder') txt = await (await STORES.folder.file(side)).text();
+      else if (store?.id === 'nas') txt = await (await STORES.nas.range(side, 0, 524287)).text();
+      if (txt && txt.length < 200000 && !/^\s*</.test(txt)) { const r = lyFrom(txt); if (r) return r; }
+    } catch {}
+  }
+  return null;
+}
+async function lyricsOnline(t) {
+  const artist = (t.artists && t.artists[0]) || t.artist || '', title = t.title || '';
+  if (!artist || !title) return null;
+  const pick = j => j && !j.instrumental && (j.syncedLyrics || j.plainLyrics) ? (j.syncedLyrics ? { synced: parseLRC(j.syncedLyrics), plain: j.plainLyrics || '' } : { plain: j.plainLyrics }) : j?.instrumental ? { instrumental: true } : null;
+  const q = new URLSearchParams({ artist_name: artist, track_name: title });
+  if (t.album) q.set('album_name', t.album); if (t.duration > 0) q.set('duration', Math.round(t.duration));
+  let r = await fetch('https://lrclib.net/api/get?' + q).catch(() => null);
+  if (r && r.ok) { const x = pick(await r.json()); if (x) return x; }
+  if (r && !r.ok && r.status !== 404) throw new Error('lrclib ' + r.status);
+  if (!r) throw new Error('sin red');
+  const tt = title.replace(/\s*[([].*?[)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '').trim() || title;
+  r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams({ track_name: tt, artist_name: artist })).catch(() => null);
+  if (!r || !r.ok) throw new Error('lrclib');
+  const list = (await r.json()).filter(j => j.syncedLyrics || j.plainLyrics);
+  const d = t.duration || 0;
+  list.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) * 0.5 + (d ? Math.abs((a.duration || 0) - d) - Math.abs((b.duration || 0) - d) : 0));
+  const best = list.find(j => !d || !j.duration || Math.abs(j.duration - d) < 8);
+  return best ? pick(best) : null;
+}
+async function getLyrics(t, { force = false } = {}) {
+  const c = force ? null : await DB.get('lyrics', t.id).catch(() => null);
+  if (c && (c.synced || c.plain || c.instrumental || Date.now() - (c.at || 0) < 7 * 864e5)) return c;
+  let res = await lyricsFromFile(t).catch(() => null), src = 'file';
+  if (!res) { try { res = await lyricsOnline(t); src = 'lrclib'; } catch { return c || { error: true }; } }
+  const v = { ...(res || {}), src: res ? src : null, at: Date.now() };
+  DB.put('lyrics', t.id, v).catch(() => {});
+  return v;
+}
+async function showLyrics(t, force) {
+  const box = $('#npLy'); if (!box) return;
+  LY.id = t.id; LY.lines = null; LY.idx = -1;
+  if (force) box.innerHTML = '<div class="lymsg">Buscando la letra…</div>';
+  const v = await getLyrics(t, { force });
+  if (LY.id !== t.id || !$('#npLy')) return;
+  const again = `<button class="chip" data-act="lyAgain">${ic('refresh')}Buscar otra vez</button>`;
+  if (v.synced?.length) {
+    LY.lines = v.synced;
+    box.innerHTML = `<div class="lysync">${v.synced.map((l, i) => `<p data-ly="${i}" data-t="${l.t}">${esc(l.text) || '♪'}</p>`).join('')}</div><div class="lysrc">${v.src === 'file' ? 'Letra del archivo' : 'Letra de LRCLIB'} · sincronizada</div>`;
+    paintLyric(true);
+  } else if (v.plain) box.innerHTML = `<div class="lyplain">${esc(v.plain).replace(/\n/g, '<br>')}</div><div class="lysrc">${v.src === 'file' ? 'Letra del archivo' : 'Letra de LRCLIB'} · sin sincronizar</div>`;
+  else if (v.instrumental) box.innerHTML = `<div class="lymsg">♪ Instrumental ♪</div>`;
+  else if (v.error) box.innerHTML = `<div class="lymsg">No se pudo buscar la letra (¿sin conexión?).<br>${again}</div>`;
+  else box.innerHTML = `<div class="lymsg">No hay letra para esta canción.<br><small>Puedes poner un archivo .lrc con el mismo nombre al lado de la canción.</small><br>${again}</div>`;
+}
+function paintLyric(jump) {
+  if (!LY.lines || LY.id !== P.cur) return;
+  const box = $('#npLy'); if (!box) return;
+  const now = audio.currentTime + 0.25; let i = -1;
+  for (let k = 0; k < LY.lines.length && LY.lines[k].t <= now; k++) i = k;
+  if (i === LY.idx && !jump) return; LY.idx = i;
+  box.querySelectorAll('p.on').forEach(p => p.classList.remove('on'));
+  const p = i >= 0 ? box.querySelector(`p[data-ly="${i}"]`) : null;
+  if (p) { p.classList.add('on'); box.scrollTo({ top: p.offsetTop - box.clientHeight / 2 + p.offsetHeight / 2, behavior: jump ? 'auto' : 'smooth' }); }
+  else if (jump) box.scrollTop = 0;
+}
+audio.addEventListener('timeupdate', () => paintLyric(false));
+audio.addEventListener('seeked', () => paintLyric(true));
 
 /* Superlike: tus canciones favoritas de verdad. Un superlike también es Likes. */
 const isSuper = id => S.supers.includes(id);
@@ -2465,11 +2585,12 @@ document.addEventListener('click', async e => {
   const nn = e.target.closest('[data-notnew]'); if (nn) { e.preventDefault(); return markNotNew(nn.dataset.notnew.split('\n')); }
   const qr = e.target.closest('[data-qrm]'); if (qr) { e.preventDefault(); e.stopPropagation(); const i = +qr.dataset.qrm; if (i > P.pos) { P.list.splice(i, 1); saveSession(); renderQueue(); } return; }
   const qa = e.target.closest('[data-qnext],[data-qadd]'); if (qa) { e.preventDefault(); const c = qa.dataset.qnext || qa.dataset.qadd; const ids = ctxIds(c); (qa.dataset.qnext ? playNextMany : addQueueMany)(ids, ctxLabel(c)); return; }
-  const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-super],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
+  const el = e.target.closest('[data-dl],[data-theme-set],.tr-like,[data-act],[data-like],[data-super],[data-ly],[data-menu],[data-radio],[data-genre],[data-plmenu],[data-fmenu],[data-editalbum],[data-imgpick],[data-az],[data-playctx],[data-shufctx],[data-go],.tr,a[href^="#"]');
   if (!el) return;
   if (el.matches('a[href^="#"]')) { if (el.closest('#menu')) closeMenu(); if ($('#np').classList.contains('open')) closeNP(); return; }
   e.stopPropagation();
   if (el.dataset.like) return toggleLike(el.dataset.like);
+  if (el.dataset.ly != null) { audio.currentTime = +el.dataset.t; if (audio.paused) audio.play().catch(() => {}); return paintLyric(true); }
   if (el.dataset.super) return toggleSuper(el.dataset.super);
   if (el.dataset.menu) return openMenu(el.dataset.menu, el);
   if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); route.keepScroll = true; route(); renderPlayer(); toast('Estilo: ' + THEMES[curTheme()].name); return; }
@@ -2498,6 +2619,8 @@ document.addEventListener('click', async e => {
   if (act === 'toggle') toggle();
   else if (act === 'next') next();
   else if (act === 'prev') prev();
+  else if (act === 'npLyrics') { S.npLyrics = !S.npLyrics; save('npLyrics'); renderNP(); }
+  else if (act === 'lyAgain') { const t = L.tracks.get(P.cur); if (t) showLyrics(t, true); }
   else if (act === 'shuffle') { setShuffle(!S.shuffle); if ($('#np').classList.contains('open')) renderNP(); }
   else if (act === 'repeat') { S.repeat = { off: 'all', all: 'one', one: 'off' }[S.repeat]; save('repeat'); renderPlayer(); if (MED) sysMedia(); }
   else if (act === 'toggleQueue') { document.body.classList.toggle('q-open'); renderQueue(); renderPlayer(); }

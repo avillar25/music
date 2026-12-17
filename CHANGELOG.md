@@ -1,5 +1,11 @@
 # Cambios
 
+## v2.27.0
+- Letras de las canciones: en el reproductor a pantalla completa, botón «Letra» debajo de los controles.
+- La letra se busca primero dentro del archivo (MP3, M4A, FLAC, Opus/Ogg), después en un .lrc o .txt con el mismo nombre al lado de la canción y, si no hay, en LRCLIB.
+- Las letras sincronizadas resaltan la línea que suena y van bajando solas; al tocar una línea, la canción salta a ese momento.
+- Las letras se guardan en el dispositivo para no volver a buscarlas; si no se encuentra, se reintenta a la semana o con «Buscar otra vez».
+
 ## v2.26.1
 - Arreglado el error «Cannot access 'rel' before initialization», que desde la v2.24.0 impedía sincronizar con Music-datos.json.
 - Lo que cambiaste en cada dispositivo mientras fallaba se junta en la primera sincronización.
