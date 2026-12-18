@@ -1,5 +1,11 @@
 # Cambios
 
+## v2.27.1
+- Letras tipo karaoke: la línea que suena se va pintando de izquierda a derecha a medida que avanza.
+- La letra baja sola y deja la línea actual un poco por encima del centro, con las siguientes a la vista.
+- Las letras sin sincronizar también avanzan solas, con un cálculo aproximado según la duración de la canción.
+- Si mueves la letra con el dedo o la rueda, deja de bajar sola durante 4 segundos.
+
 ## v2.27.0
 - Letras de las canciones: en el reproductor a pantalla completa, botón «Letra» debajo de los controles.
 - La letra se busca primero dentro del archivo (MP3, M4A, FLAC, Opus/Ogg), después en un .lrc o .txt con el mismo nombre al lado de la canción y, si no hay, en LRCLIB.
