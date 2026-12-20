@@ -1,5 +1,11 @@
 # Cambios
 
+## v2.27.2
+- Aleatorio sin repeticiones: no se repite ninguna canción hasta que han sonado todas las del álbum o la lista.
+- Si activas el aleatorio a mitad de un álbum, las canciones que ya han sonado no vuelven a entrar en la mezcla.
+- En aleatorio, tocar otra canción de la misma lista ya no vuelve a mezclarlo todo: lo escuchado no se repite.
+- Con «repetir todo», cada vuelta nueva se mezcla otra vez y nunca empieza por la canción que acaba de sonar.
+
 ## v2.27.1
 - Letras tipo karaoke: la línea que suena se va pintando de izquierda a derecha a medida que avanza.
 - La letra baja sola y deja la línea actual un poco por encima del centro, con las siguientes a la vista.

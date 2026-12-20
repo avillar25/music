@@ -1508,7 +1508,14 @@ async function playList(ids, start = 0, opts = {}) {
   const newCtx = (opts.ctx || null) !== P.ctx;
   if (opts.shuffle != null) { S.shuffle = opts.shuffle; save('shuffle'); }
   else if (newCtx && S.shuffle) { S.shuffle = false; save('shuffle'); }
-  P.base = ids.slice(); P.ctx = opts.ctx || null;
+  // En aleatorio, tocar otra canción de la misma lista no vuelve a mezclar lo ya escuchado
+  if (S.shuffle && !newCtx && opts.shuffle == null && P.cur && P.list.length && ids.length === P.base.length && P.list.includes(ids[start])) {
+    const pick = ids[start], heard = P.list.slice(0, P.pos + 1).filter(x => x !== pick);
+    const rest = P.list.slice(P.pos + 1).filter(x => x !== pick);
+    P.list = [...heard, pick, ...rest]; P.pos = heard.length;
+    await loadCurrent(true); return;
+  }
+  P.base = ids.slice(); P.ctx = opts.ctx || null; P.heard = new Set();
   if (S.shuffle) { const first = opts.shuffle && start === 0 && !opts.exact ? ids[Math.random() * ids.length | 0] : ids[start]; P.list = [first, ...shuffled(ids.filter(x => x !== first))]; P.pos = 0; }
   else { P.list = ids.slice(); P.pos = start; }
   await loadCurrent(true);
@@ -1525,6 +1532,7 @@ function commitListen() {
   LS.acc = 0; LS.last = 0;
 }
 async function loadCurrent(autoplay) {
+  if (P.list[P.pos]) (P.heard ||= new Set()).add(P.list[P.pos]);
   const id = P.list[P.pos]; const t = L.tracks.get(id); if (!t) return;
   commitListen(); LS.id = id;
   P.cur = id;
@@ -1596,7 +1604,12 @@ async function next(auto) {
   if (!P.list.length) return;
   if (auto && S.repeat === 'one') { commitListen(); audio.currentTime = 0; audio.play(); return; }
   if (P.pos < P.list.length - 1) P.pos++;
-  else if (S.repeat === 'all') { if (S.shuffle) P.list = shuffled(P.base); P.pos = 0; }
+  else if (S.repeat === 'all') {
+    // Vuelta nueva: otra mezcla, sin empezar por la que acaba de sonar
+    if (S.shuffle) { const last = P.cur; let l = shuffled(P.base); if (l.length > 1 && l[0] === last) l.push(l.shift()); P.list = l; }
+    P.heard = new Set();
+    P.pos = 0;
+  }
   else { if (auto) { audio.pause(); audio.currentTime = 0; renderPlayer(); } return; }
   await loadCurrent(true);
 }
@@ -1620,7 +1633,14 @@ function closePlayer() {
 function setShuffle(on) {
   S.shuffle = on; save('shuffle');
   applyVolume(true);
-  if (P.cur) { const rest = P.base.filter(x => x !== P.cur); P.list = on ? [P.cur, ...shuffled(rest)] : P.base.slice(); P.pos = P.list.indexOf(P.cur); saveSession(); renderQueue(); }
+  if (P.cur) {
+    if (on) {
+      // Las que ya han sonado se quedan atrás: solo se mezclan las que faltan
+      const heard = P.list.slice(0, P.pos).filter(x => P.heard?.has(x)), seen = new Set([...heard, P.cur]);
+      P.list = [...heard, P.cur, ...shuffled(P.base.filter(x => !seen.has(x)))]; P.pos = heard.length;
+    } else { P.list = P.base.slice(); P.pos = P.list.indexOf(P.cur); }
+    saveSession(); renderQueue();
+  }
   renderPlayer();
 }
 function playNext(id) { if (!P.cur) return playList([id]); P.list.splice(P.pos + 1, 0, id); P.base.push(id); renderQueue(); saveSession(); toast('Sonará a continuación'); }
