@@ -1,5 +1,11 @@
 # Cambios
 
+## v2.27.3
+- Arreglado: al cambiar de canción con la letra abierta, a veces salía «No hay letra» aunque la hubiera.
+- LRCLIB: solo se usa la letra sincronizada si dura lo mismo que tu archivo (±3 s). Así no se cuela la de otra versión, que va descuadrada.
+- Botones «Adelantar» y «Retrasar» de medio en medio segundo para cuadrar la letra a mano. El ajuste se guarda para esa canción.
+- «Otras versiones»: lista de letras de LRCLIB con su duración; la que dura lo mismo que tu canción sale marcada.
+
 ## v2.27.2
 - Aleatorio sin repeticiones: no se repite ninguna canción hasta que han sonado todas las del álbum o la lista.
 - Si activas el aleatorio a mitad de un álbum, las canciones que ya han sonado no vuelven a entrar en la mezcla.
