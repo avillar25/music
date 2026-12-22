@@ -1,5 +1,15 @@
 # Cambios
 
+## v2.28.0
+- Mixes automáticos en Inicio: «Redescubre» (Likes que llevas más de 3 meses sin escuchar), un «Mix de…» por cada uno de tus 5 artistas favoritos, con artistas parecidos, y «Nunca escuchadas».
+- Los mixes cambian cada día y se pueden guardar como playlist propia.
+- Playlists inteligentes: se llenan solas con reglas de artista, título, álbum, género, año, Like, superlike, reproducciones, cuándo la escuchaste o cuándo la añadiste.
+- Las playlists inteligentes tienen orden y máximo de canciones, ideas para empezar, y se sincronizan entre el PC y el móvil.
+- Wrapped del año en historias a pantalla completa: minutos, artista, canción y álbum del año, tops, tu mes más musical, tu forma de escuchar, géneros, la canción que pusiste en bucle y tu superlike más escuchado.
+- El Wrapped termina con una imagen-resumen para compartir (en el móvil, con el menú de compartir de Android) y un botón para crear la playlist «Lo más escuchado» del año.
+- El Wrapped sale en Inicio en diciembre y enero, y siempre desde Estadísticas.
+- Mini reproductor flotante en el PC (Chrome y Edge): una ventanita siempre encima de las demás, con carátula, barra de progreso, Like, superlike y controles.
+
 ## v2.27.3
 - Arreglado: al cambiar de canción con la letra abierta, a veces salía «No hay letra» aunque la hubiera.
 - LRCLIB: solo se usa la letra sincronizada si dura lo mismo que tu archivo (±3 s). Así no se cuela la de otra versión, que va descuadrada.

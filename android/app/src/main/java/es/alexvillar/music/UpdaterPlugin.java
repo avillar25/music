@@ -103,4 +103,33 @@ public class UpdaterPlugin extends Plugin {
             }
         });
     }
+
+    /** Comparte una imagen (PNG en base64) con el menú de compartir de Android: WhatsApp, Instagram, Galería… */
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        String data = call.getString("data", "");
+        String name = call.getString("name", "music.png").replaceAll("[^A-Za-z0-9._-]", "_");
+        String text = call.getString("text", "");
+        pool.execute(() -> {
+            try {
+                byte[] bytes = android.util.Base64.decode(data.contains(",") ? data.substring(data.indexOf(',') + 1) : data, android.util.Base64.DEFAULT);
+                File dir = new File(getContext().getCacheDir(), "share");
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, name);
+                try (OutputStream o = new FileOutputStream(f)) { o.write(bytes); }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("image/png");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                if (!text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, "Compartir");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getContext().startActivity(chooser);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("No se pudo compartir: " + e.getMessage());
+            }
+        });
+    }
 }
