@@ -1,5 +1,10 @@
 # Cambios
 
+## v2.29.0
+- Importar Likes de Jellyfin (en Ajustes): eliges el archivo favoritos.json y la app busca cada canción por su ruta o, si no coincide, por título y artista.
+- Antes de añadir nada enseña las encontradas, las dudosas (mismo título y artista, pero otro álbum) y las que no están en tu música.
+- Solo añade: los Likes que ya tenías no se tocan. Se sincronizan entre el PC y el móvil.
+
 ## v2.28.0
 - Mixes automáticos en Inicio: «Redescubre» (Likes que llevas más de 3 meses sin escuchar), un «Mix de…» por cada uno de tus 5 artistas favoritos, con artistas parecidos, y «Nunca escuchadas».
 - Los mixes cambian cada día y se pueden guardar como playlist propia.

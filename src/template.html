@@ -849,6 +849,7 @@ html[data-theme=pixel] .tc-ok{background:var(--acc2);color:#000;border-radius:0;
 <div id="busy"><b id="busyT">Subiendo…</b><small id="busyS"></small><div class="progress"><i id="busyP"></i></div><small id="busyN"></small></div>
 <input type="file" id="pickDir" webkitdirectory directory multiple hidden>
 <input type="file" id="pickFiles" multiple hidden accept="audio/*,.mp3,.m4a,.flac,.ogg,.opus,.wav,.m3u,.m3u8,image/*">
+<input type="file" id="pickJelly" hidden accept=".json,application/json">
 
 <script src="jsmediatags.min.js"></script>
 <script>
@@ -2143,6 +2144,74 @@ document.addEventListener('wheel', e => { if (e.target.closest?.('#npLy')) { LY.
 document.addEventListener('touchmove', e => { if (e.target.closest?.('#npLy')) { LY.hold = true; clearTimeout(LY.holdT); LY.holdT = setTimeout(() => { LY.hold = false; paintLyric(true); }, 4000); } }, { passive: true });
 audio.addEventListener('seeked', () => paintLyric(true));
 
+/* ---------- Importar los favoritos de Jellyfin (JSON de /Items?isFavorite=true) ---------- */
+function jellyItems(text) {
+  let d; try { d = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('Ese archivo no es un JSON válido'); }
+  const all = Array.isArray(d) ? d : d?.Items;
+  if (!Array.isArray(all)) throw new Error('No parece una exportación de favoritos de Jellyfin');
+  const items = all.filter(x => x && x.Name && (!x.Type || x.Type === 'Audio') && x.UserData?.IsFavorite !== false);
+  if (!items.length) throw new Error('El archivo no tiene canciones favoritas');
+  return items;
+}
+/* Empareja por la ruta del archivo y, si no coincide, por título + artista (mejor si también es el mismo álbum) */
+function jellyMatch(items) {
+  const segs = p => String(p || '').split(/[\\/]/).filter(Boolean).map(norm);
+  const add = (m, k, id) => { const a = m.get(k); if (a) a.push(id); else m.set(k, [id]); };
+  const full = new Map(), tails = new Map(), titles = new Map();
+  for (const t of L.tracks.values()) {
+    const g = segs(t.path); add(full, g.join('/'), t.id);
+    for (const n of [3, 2]) if (g.length >= n) add(tails, g.slice(-n).join('/'), t.id);
+    add(titles, norm(t.title), t.id);
+    if (t.orig?.title && norm(t.orig.title) !== norm(t.title)) add(titles, norm(t.orig.title), t.id);
+  }
+  const res = { sure: [], maybe: [], missing: [], total: items.length }, used = new Set();
+  for (const it of items) {
+    let id = null, sure = true;
+    if (it.Path) {
+      const one = a => a?.length === 1 ? a[0] : null, g = segs(it.Path);
+      id = one(full.get(segs(classify(it.Path).path).join('/'))) || (g.length >= 3 && one(tails.get(g.slice(-3).join('/')))) || (g.length >= 2 && one(tails.get(g.slice(-2).join('/')))) || null;
+    }
+    if (!id) {
+      const arts = new Set([...(it.Artists || []), it.AlbumArtist].filter(Boolean).flatMap(a => [norm(a), ...splitArtists(a).map(norm)]));
+      const c = (titles.get(norm(it.Name)) || []).map(x => L.tracks.get(x)).filter(t => [t.artist, t.orig?.artist, ...t.artists, ...t.albumArtists].some(a => a && arts.has(norm(a))));
+      const same = it.Album ? c.filter(t => norm(t.album) === norm(it.Album)) : [];
+      if (same.length) id = same[0].id;
+      else if (c.length) { id = (c.find(t => t.section === 'album') || c[0]).id; sure = false; }
+    }
+    if (!id) { res.missing.push(it); continue; }
+    if (used.has(id)) continue;
+    used.add(id); (sure ? res.sure : res.maybe).push({ id, it });
+  }
+  return res;
+}
+function openJellyImport(m) {
+  const fresh = l => l.filter(x => !isLiked(x.id)), sure = fresh(m.sure), maybe = fresh(m.maybe);
+  const already = m.sure.length + m.maybe.length - sure.length - maybe.length;
+  const row = (a, b) => `<div class="ar-item" style="grid-template-columns:minmax(0,1fr);margin:0 6px 6px"><div class="ar-txt"><b style="white-space:normal">${esc(a)}</b><div class="muted" style="font-size:13px;white-space:normal">${esc(b)}</div></div></div>`;
+  const who = it => [(it.Artists || []).join(', ') || it.AlbumArtist, it.Album].filter(Boolean).join(' · ');
+  const sec = (title, list, open) => list.length ? `<details ${open ? 'open' : ''} style="margin:0 6px 10px"><summary style="cursor:pointer;padding:8px 4px"><b>${title} (${list.length})</b></summary>${list.join('')}</details>` : '';
+  $('#shT').textContent = 'Importar Likes de Jellyfin';
+  $('#shS').textContent = plural(m.total, 'favorita en el archivo', 'favoritas en el archivo') + (already ? ` · ${already} ya con Like` : '');
+  $('#shList').innerHTML = (maybe.length ? `<label style="display:flex;gap:10px;align-items:center;margin:4px 10px 12px;font-size:14px"><input type="checkbox" id="jyMaybe" checked style="width:18px;height:18px;accent-color:var(--acc)">Incluir también las dudosas: mismo título y artista, pero otro álbum</label>` : '')
+    + sec('Dudosas', maybe.map(x => { const t = L.tracks.get(x.id); return row(t.title + ' — ' + t.artist, 'Jellyfin: ' + (x.it.Album || 'sin álbum') + ' → Music: ' + (t.album || t.group || 'sin álbum')); }), true)
+    + sec('No encontradas', m.missing.map(it => row(it.Name, who(it))), true)
+    + sec('Encontradas', sure.map(x => { const t = L.tracks.get(x.id); return row(t.title, t.artist + (t.album ? ' · ' + t.album : '')); }), false);
+  const pick = () => [...sure, ...($('#jyMaybe')?.checked ? maybe : [])].map(x => x.id);
+  const foot = () => { const n = pick().length; $('#shFoot').innerHTML = `<button class="btn ghost" data-sh="cancel">Cancelar</button><span style="flex:1"></span><button class="btn" data-sh="ok" ${n ? '' : 'disabled style="opacity:.5"'}>${n ? 'Añadir ' + plural(n, 'Like', 'Likes') : 'Nada que añadir'}</button>`; };
+  foot(); $('#shList').onchange = e => { if (e.target.id === 'jyMaybe') foot(); };
+  $('#shList').onclick = $('#shFoot').onclick = e => {
+    const b = e.target.closest('[data-sh]'); if (!b) return; e.stopPropagation();
+    if (b.dataset.sh === 'ok') {
+      const ids = pick().filter(id => !isLiked(id));
+      S.likes = [...S.likes, ...ids]; save('likes'); // al final: los tuyos siguen siendo los más recientes
+      autoLikesSoon(); route.keepScroll = true; route(); renderPlayer();
+      toast(plural(ids.length, 'Like añadido', 'Likes añadidos'));
+    }
+    $('#shList').onchange = null; closeSheet();
+  };
+  $('#sheet').classList.add('open');
+}
+
 /* Superlike: tus canciones favoritas de verdad. Un superlike también es Likes. */
 const isSuper = id => S.supers.includes(id);
 const superBtn = (id, cls = '') => `<button class="iconbtn super ${cls} ${isSuper(id) ? 'on' : ''}" data-super="${esc(id)}" title="Superlike">${ic(isSuper(id) ? 'star' : 'starO')}</button>`;
@@ -3077,6 +3146,9 @@ V.ajustes = () => {
     ${syncPanel()}
     <h2>Sonido</h2>${normPanel()}
     ${canDownload() ? `<h2>Sin conexión</h2>${autoLikesPanel()}` : ''}
+    <h2>Importar Likes de Jellyfin</h2>
+    <div class="panel"><p class="muted" style="margin:0 0 12px;font-size:14px">Elige el <b>favoritos.json</b> exportado de Jellyfin. Antes de añadir nada verás qué canciones ha encontrado. Los Likes que ya tienes no se tocan.</p>
+      <button class="btn" data-act="jellyPick" ${L.tracks.size ? '' : 'disabled style="opacity:.5"'}>Elegir archivo…</button>${L.tracks.size ? '' : '<p class="muted" style="font-size:13px;margin:10px 0 0">Primero carga tu música.</p>'}</div>
     ${UPD ? `<h2>Actualizaciones</h2>${updPanel()}` : ''}
     <h2>Más</h2>
     <a class="panel" href="#/biblioteca" style="display:flex;align-items:center;gap:12px">${ic('lib')}<div><b>Biblioteca</b><div class="muted" style="font-size:13px">Tu carpeta de música, carátulas y fotos de artistas</div></div><span class="muted" style="margin-left:auto">›</span></a>
@@ -3293,6 +3365,7 @@ document.addEventListener('click', async e => {
   else if (act === 'handoffGo') handoffGo();
   else if (act === 'handoffNo') { const h = handoffOffer(); if (h) localStorage.setItem('music-handoff-no', String(h.o.at)); $('#handoffBar')?.remove(); }
   else if (act === 'backups') openBackups();
+  else if (act === 'jellyPick') $('#pickJelly').click();
   else if (act === 'newsRun') runNews();
   else if (act === 'qSave') saveQueueAsPl();
   else if (act === 'qClear') { P.list = P.list.slice(0, P.pos + 1); saveSession(); renderQueue(); toast('Cola vaciada'); }
@@ -3405,6 +3478,10 @@ addEventListener('keydown', e => {
 });
 
 /* Subida: botones y arrastrar */
+$('#pickJelly').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { openJellyImport(jellyMatch(jellyItems(await f.text()))); } catch (er) { toast(er.message || String(er)); }
+});
 for (const id of ['pickDir', 'pickFiles']) $('#' + id).addEventListener('change', e => {
   const files = [...e.target.files].map(f => ({ rel: f.webkitRelativePath || f.name, size: f.size, mtime: f.lastModified, getFile: async () => f }));
   e.target.value = ''; scanEntries(files, { copy: true });
