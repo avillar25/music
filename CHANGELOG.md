@@ -1,5 +1,8 @@
 # Cambios
 
+## v2.29.1
+- En la pestaña Playlists, los mixes pasan al final de la página, debajo de las playlists de tu carpeta.
+
 ## v2.29.0
 - Importar Likes de Jellyfin (en Ajustes): eliges el archivo favoritos.json y la app busca cada canción por su ruta o, si no coincide, por título y artista.
 - Antes de añadir nada enseña las encontradas, las dudosas (mismo título y artista, pero otro álbum) y las que no están en tu música.

@@ -2476,8 +2476,8 @@ V.playlists = () => {
       <div class="card" data-go="#/superlikes">${SUPER_ART}<b>Superlikes</b><small>${plural(S.supers.filter(x => L.tracks.has(x)).length, 'canción', 'canciones')}</small></div>
       ${myTopFolders.map(folderCard).join('')}${myTopPl.map(playlistCard).join('')}</div>
     ${(S.smart || []).length ? `<h2>Inteligentes</h2><div class="grid">${S.smart.map(smartCard).join('')}</div>` : ''}
-    ${mixList().length ? `<h2>Tus mixes <small class="muted" style="font-size:13px;font-weight:600">se renuevan cada día</small></h2><div class="grid">${mixList().map(mixCard).join('')}</div>` : ''}
-    ${folder.length || topFolders.length ? `<h2>De tu carpeta Playlists</h2><div class="grid">${topFolders.map(folderCard).join('')}${folder.map(playlistCard).join('')}</div>` : ''}`;
+    ${folder.length || topFolders.length ? `<h2>De tu carpeta Playlists</h2><div class="grid">${topFolders.map(folderCard).join('')}${folder.map(playlistCard).join('')}</div>` : ''}
+    ${mixList().length ? `<h2>Tus mixes <small class="muted" style="font-size:13px;font-weight:600">se renuevan cada día</small></h2><div class="grid">${mixList().map(mixCard).join('')}</div>` : ''}`;
 };
 V.artistas = () => {
   const arr = [...L.artists.values()].filter(a => a.albums.size || a.tracks.size).sort((a, b) => a.name.localeCompare(b.name, 'es'));
